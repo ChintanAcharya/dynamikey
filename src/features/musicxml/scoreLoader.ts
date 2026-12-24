@@ -116,6 +116,28 @@ function toPartwise(root: Element) {
   return score;
 }
 
+// Some exporters omit direction-type for playback-only tempo changes.
+// OSMD 3 expects one even when there is no printed marking.
+function normalizeTempoDirections(score: Element) {
+  const doc = score.ownerDocument;
+  for (const sound of score.querySelectorAll('direction > sound[tempo]')) {
+    const direction = sound.parentElement!;
+    if (direction.querySelector(':scope > direction-type')) continue;
+
+    const type = doc.createElement('direction-type');
+    const hidden = doc.createElement('other-direction');
+    hidden.setAttribute('print-object', 'no');
+    type.append(hidden);
+    direction.prepend(type);
+
+    // Without this flag OSMD ignores the direction offset for playback.
+    const offset = direction.querySelector(':scope > offset');
+    if (offset && !offset.hasAttribute('sound')) {
+      offset.setAttribute('sound', 'yes');
+    }
+  }
+}
+
 export async function prepareScore(file: Blob) {
   if (file.size > maxBytes) throw new Error('Choose a score under 32 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -126,6 +148,7 @@ export async function prepareScore(file: Blob) {
     throw new Error('Choose a partwise or timewise MusicXML score.');
   }
   const score = timewise ? toPartwise(root) : root;
+  normalizeTempoDirections(score);
   const parts = score.querySelectorAll(':scope > part');
   if (!parts.length || !parts[0].querySelector('measure')) {
     throw new Error('The score contains no playable measures.');
