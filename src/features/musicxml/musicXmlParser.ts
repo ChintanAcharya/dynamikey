@@ -1,3 +1,4 @@
+import { DYNAMIC_TARGETS } from './dynamicTargets';
 import { MusicXML, asserts, elements } from '@stringsync/musicxml';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -41,19 +42,6 @@ type RawMeasure = {
   index: number;
   notes: RawNote[];
   dynamics: MusicXmlDynamicEvent[];
-};
-
-type ExplicitDynamicLabel = Exclude<DynamicLabel, 'cresc' | 'dim'>;
-
-const DYNAMIC_TARGETS: Record<ExplicitDynamicLabel, [number, number]> = {
-  ppp: [10, 20],
-  pp: [20, 30],
-  p: [35, 45],
-  mp: [50, 60],
-  mf: [65, 75],
-  f: [85, 95],
-  ff: [100, 110],
-  fff: [115, 125],
 };
 
 /**
@@ -117,20 +105,13 @@ function extractVariationParts(variation: NoteVariation) {
 }
 
 /**
- * Compute the midpoint of a numeric range.
- * @param range - Minimum and maximum values.
- * @returns Rounded midpoint value.
- */
-function average([min, max]: [number, number]) {
-  return Math.round((min + max) / 2);
-}
-
-/**
  * Check whether a dynamic label is an explicit level.
  * @param label - Dynamic label.
  * @returns True when label is explicit.
  */
-function isExplicitDynamic(label: DynamicLabel): label is ExplicitDynamicLabel {
+function isExplicitDynamic(
+  label: DynamicLabel,
+): label is keyof typeof DYNAMIC_TARGETS {
   return label !== 'cresc' && label !== 'dim';
 }
 
@@ -249,7 +230,7 @@ function applyDynamicsAcrossTimeline(
     const event = sorted[i];
     if (isExplicitDynamic(event.type)) {
       advanceTo(event.absoluteBeat);
-      currentTarget = average(DYNAMIC_TARGETS[event.type]);
+      currentTarget = DYNAMIC_TARGETS[event.type];
       continue;
     }
 
@@ -266,7 +247,7 @@ function applyDynamicsAcrossTimeline(
     const endBeat = nextExplicit ? nextExplicit.absoluteBeat : lastBeat;
     const endTarget =
       nextExplicit && isExplicitDynamic(nextExplicit.type)
-        ? average(DYNAMIC_TARGETS[nextExplicit.type])
+        ? DYNAMIC_TARGETS[nextExplicit.type]
         : currentTarget;
     const span = Math.max(endBeat - event.absoluteBeat, 0.0001);
 
@@ -308,7 +289,7 @@ function buildLesson(params: {
   const defaultTempo = tempoBpm ?? 60;
   const measures: Measure[] = [];
   const timeline: NoteEvent[] = [];
-  let lastTarget = average(DYNAMIC_TARGETS.mf);
+  let lastTarget = DYNAMIC_TARGETS.mf;
   const rawValues = rawMeasures.flatMap((measure) =>
     measure.notes.flatMap((note) => [
       note.startBeat ?? 0,
