@@ -14,6 +14,8 @@ const InputPage = lazy(async () => {
   return { default: module.InputPage };
 });
 
+const LocalScorePage = lazy(() => import('@/pages/lesson/LocalScorePage'));
+
 const LessonPage = lazy(async () => {
   const module = await import('@/pages/lesson/LessonPage');
 
@@ -29,6 +31,7 @@ function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<DefaultLessonRedirect />} />
+        <Route path="score" element={<LocalScorePage />} />
         <Route path="input" element={<InputPage />} />
         <Route path="lesson/:id" element={<LessonPage />} />
         <Route path="*" element={<DefaultLessonRedirect />} />

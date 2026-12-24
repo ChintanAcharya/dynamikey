@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MinusIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
+import { Link } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -186,6 +187,11 @@ function ScoreCanvas({ source, layout, onLayoutChange, onRetry }: CanvasProps) {
             <Button onClick={onRetry}>
               <RotateCwIcon /> Retry
             </Button>
+            {!(source instanceof File) && (
+              <Button variant="outline" asChild>
+                <Link to="/score">Open another file</Link>
+              </Button>
+            )}
           </div>
         </div>
       ) : (

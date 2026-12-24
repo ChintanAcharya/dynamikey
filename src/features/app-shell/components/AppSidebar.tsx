@@ -1,5 +1,11 @@
 import { Link, useLocation } from 'react-router';
-import { CableIcon, GaugeIcon, LibraryIcon, MusicIcon } from 'lucide-react';
+import {
+  CableIcon,
+  FolderOpenIcon,
+  GaugeIcon,
+  LibraryIcon,
+  MusicIcon,
+} from 'lucide-react';
 
 import {
   Sidebar,
@@ -35,6 +41,12 @@ export function AppSidebar({
   }));
 
   const navItems = [
+    {
+      title: 'Open score',
+      url: '/score',
+      icon: <FolderOpenIcon />,
+      isActive: location.pathname === '/score',
+    },
     {
       title: 'Lessons',
       url: defaultLessonPath ?? undefined,
