@@ -25,7 +25,11 @@ const DYNAMIC_LABELS = [
  */
 export function normalizeDynamicLabel(raw: string) {
   const normalized = raw.toLowerCase().replace(/\s+/g, '');
-  return DYNAMIC_LABELS.find((label) => normalized.includes(label)) ?? null;
+  return (
+    DYNAMIC_LABELS.find((label) => normalized === label) ??
+    DYNAMIC_LABELS.find((label) => normalized.includes(label)) ??
+    null
+  );
 }
 
 /**
