@@ -22,9 +22,10 @@ The app is a single-page React 19 + TypeScript app built with Vite 8. Path alias
 
 ### Data flow: MusicXML → rendered notation
 
-1. **Lesson catalog** (`src/features/musicxml/lessonCatalog.ts`) — uses `import.meta.glob` to discover all `.musicxml` files in `lessons/` at build time. Lessons are lazy-loaded on demand via `loadLessonXml`.
-2. **Parser** (`src/features/musicxml/musicXmlParser.ts`) — converts raw MusicXML into the `Lesson` type defined in `lessonModel.ts`. The model normalises pitch (`midiNote`), timing (`startBeat`, `durationBeats`), and dynamics.
-3. **VexFlow renderer** (`src/features/vexflowStaff/lib/renderLesson.ts`) — takes a `Lesson` and an `HTMLDivElement`, lays out measures into lines, and draws directly to an SVG via VexFlow 4. The layout pipeline is: `prepareMeasures` → `splitMeasuresIntoLines` → `rebalanceLines` → stave/voice drawing → hairpin overlays.
+1. **Lesson catalog** (`src/features/musicxml/lessonCatalog.ts`) — uses `import.meta.glob` to discover `.musicxml`, `.xml` and `.mxl` files in `lessons/` at build time. `loadLessonFile` fetches a Blob on demand.
+2. **Score viewer** — `src/features/musicxml/scoreLoader.ts` prepares XML for OSMD, including MXL extraction and timewise conversion. The viewer bypasses the practice parser.
+3. **Practice parser** (`src/features/musicxml/musicXmlParser.ts`) — converts raw MusicXML into the `Lesson` type defined in `lessonModel.ts`. The model normalises pitch (`midiNote`), timing (`startBeat`, `durationBeats`), and dynamics.
+4. **VexFlow practice renderer** (`src/features/vexflowStaff/lib/renderLesson.ts`) — takes a `Lesson` and an `HTMLDivElement`, lays out measures into lines, and draws directly to an SVG via VexFlow 4. The layout pipeline is: `prepareMeasures` → `splitMeasuresIntoLines` → `rebalanceLines` → stave/voice drawing → hairpin overlays.
 
 ### Transport
 
@@ -47,7 +48,8 @@ Two input sources share a single pub/sub bus (`src/features/input/lib/inputBus.t
 
 Routes are defined in `App.tsx` using React Router 7. Pages (`src/pages/`) are lazy-loaded:
 
-- `/lesson/:id` — `LessonPage` (staff view + transport + feedback)
+- `/lesson/:id` — `LessonPage` (viewer for new scores, practice for bundled exercises, ?view=score to switch to OSMD)
+- `/score` — local MusicXML viewer
 - `/input` — `InputPage` (MIDI device management + mock keyboard)
 
 `AppLayout` provides the sidebar shell. The sidebar is built with shadcn/ui components.
@@ -58,4 +60,4 @@ Routes are defined in `App.tsx` using React Router 7. Pages (`src/pages/`) are l
 
 ### Adding a lesson
 
-Drop a `.musicxml` file into `lessons/`. Vite's glob import picks it up automatically on the next dev server restart or build — no code changes needed.
+Drop a `.musicxml`, `.xml` or `.mxl` file into `lessons/`. Vite's glob import picks it up automatically on the next dev server restart or build for viewing. Practice remains limited to the original bundled exercises.
