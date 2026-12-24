@@ -73,7 +73,7 @@ export function NavMain({ items }: NavMainProps) {
                 <CollapsibleContent>
                   <SidebarMenuSub>
                     {item.items.map((subItem) => (
-                      <SidebarMenuSubItem key={subItem.title}>
+                      <SidebarMenuSubItem key={subItem.url ?? subItem.title}>
                         {subItem.url ? (
                           <SidebarMenuSubButton
                             asChild

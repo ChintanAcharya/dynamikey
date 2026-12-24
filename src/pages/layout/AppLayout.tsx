@@ -1,5 +1,11 @@
 import { Suspense } from 'react';
-import { Link, Outlet, useLocation, useParams } from 'react-router';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 
 import { AppSidebar } from '@/features/app-shell/components/AppSidebar';
 import { InputRuntimeProvider } from '@/features/input/InputRuntimeContext';
@@ -17,6 +23,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
   SidebarInset,
@@ -33,9 +40,11 @@ export function AppLayout() {
     ? getLessonPath(defaultLesson.id)
     : null;
   const isInputRoute = location.pathname === '/input';
+  const [searchParams] = useSearchParams();
+  const isScore = searchParams.get('view') === 'score';
   const breadcrumbTitle = isInputRoute
     ? 'Input'
-    : (selectedLesson?.title ?? 'Lesson');
+    : (selectedLesson?.title ?? 'Open score');
 
   return (
     <InputRuntimeProvider>
@@ -45,9 +54,9 @@ export function AppLayout() {
           lessons={lessons}
           selectedLessonId={selectedLesson?.id ?? ''}
         />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <header className="flex h-16 shrink-0 items-center gap-2">
-            <div className="flex items-center gap-2 px-4">
+            <div className="flex min-w-0 items-center gap-2 px-4">
               <SidebarTrigger className="-ml-1" />
               <Separator
                 orientation="vertical"
@@ -55,7 +64,7 @@ export function AppLayout() {
               />
               <Breadcrumb>
                 <BreadcrumbList>
-                  {isInputRoute ? null : (
+                  {selectedLesson ? (
                     <>
                       <BreadcrumbItem className="hidden md:block">
                         {defaultLessonPath ? (
@@ -68,13 +77,22 @@ export function AppLayout() {
                       </BreadcrumbItem>
                       <BreadcrumbSeparator className="hidden md:block" />
                     </>
-                  )}
+                  ) : null}
                   <BreadcrumbItem>
-                    <BreadcrumbPage>{breadcrumbTitle}</BreadcrumbPage>
+                    <BreadcrumbPage className="line-clamp-1">
+                      {breadcrumbTitle}
+                    </BreadcrumbPage>
                   </BreadcrumbItem>
                 </BreadcrumbList>
               </Breadcrumb>
             </div>
+            {selectedLesson?.hasPractice && (
+              <Button className="mr-4 ml-auto" variant="outline" asChild>
+                <Link to={isScore ? '?view=practice' : '?view=score'}>
+                  {isScore ? 'Practice' : 'View score'}
+                </Link>
+              </Button>
+            )}
           </header>
           <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 pt-0">
             <Suspense fallback={<RouteContentSkeleton />}>
