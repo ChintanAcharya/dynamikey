@@ -10,7 +10,7 @@ The viewer uses OpenSheetMusicDisplay 3.0.0 and supports wrapped and horizontal 
 
 ## Practising lessons
 
-The 12 original exercises still open in the VexFlow practice view. Select **View score** to see the complete notation, then **Practice** to return. Newly added and local scores open in viewing mode only.
+The 12 original exercises still open in the VexFlow practice view. Select **View score** to see the complete notation, then **Practice** to return. In the score viewer, choose **Practice setup** to preview a part, staff and repeat order. The note count and starting pitches reflect your selection while all parts remain visible. Live MIDI grading is still limited to the original exercises.
 
 - MusicXML parsing and normalization for interactive playback
 - A staff view with tempo controls and transport feedback

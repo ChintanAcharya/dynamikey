@@ -82,6 +82,16 @@ One local in-app browser run repeated a bundled exercise measure 160 times with 
 
 **Exit checks** Manually compare timeline onsets, durations, pitches, velocity targets and occurrence IDs against representative scores. A pickup shifts the next downbeat correctly. Concurrent voices share elapsed time. A tied pitch requires one attack. Reflow preserves IDs. Compare all bundled lessons with their existing expected targets and document intentional timing corrections.
 
+### Phase 2 implementation and manual checks
+
+**Practice setup** builds a [timeline](../src/features/practice/timeline.ts) on demand from the loaded OSMD sheet. Pick a part and then a staff, or use the staff selector directly for solo piano. Written order skips repeat traversal. This preview is separate from the original exercises’ live grading.
+
+- Compared all 276 notes across the 12 exercises. Pitch, onset, duration and velocity matched after converting legacy beats to quarter notes and fixing two legacy dynamic labels. Capstone ends at ff (105) and Cresc Gentle at mp (55). The old substring matching reduced these to f (90) and p (40). The new timeline omits the extra rest measure.
+- Verified pickup and empty-bar spans, simultaneous parts, a transposing part, ties, meter and tempo changes, repeats and alternate endings using temporary variations of bundled material. Selecting one staff in the browser kept both measures and the full notation visible while changing the target count from 17 to 1.
+- In a local 72-measure piano file, all 1,504 target IDs survived a 120% redraw in a simulated DOM. The two staves had 766 and 738 targets and the same duration. OSMD reported an extra 1/480 quarter in measure 26. The timeline preserves that source span.
+- [Expression maps](../src/features/practice/maps.ts) use quarter-note BPM and explicit tempo events. Gradual tempo text alone does not generate a tempo curve. A hairpin without a matching target advances one calibrated level. A single staff carrying all dynamics supplies the other staves of that instrument too.
+- The preview excludes grace and cue notes and retains only the base pitch of ornaments. Unpitched and microtonal notes, ambiguous transpositions and playback ties without written ties block grading for the affected selection. The viewer also flags import warnings. Recheck these conditions when connecting the transport in phase 3.
+
 ## Phase 3 — Restore interactive practice
 
 **User outcome** Practise in sync with the displayed score using MIDI or the mock keyboard, including chords and changing tempo.
