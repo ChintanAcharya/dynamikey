@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MinusIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { Link } from 'react-router';
+import type { PracticeSettings, PracticeSource } from './PracticeSetup';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -9,6 +10,8 @@ import {
   type LessonSource,
 } from '@/features/musicxml/lessonCatalog';
 import { prepareScore } from '@/features/musicxml/scoreLoader';
+
+const PracticeSetup = lazy(() => import('./PracticeSetup'));
 
 type ScoreSource = LessonSource | File;
 
@@ -19,11 +22,20 @@ export function ScoreViewer({ source }: { source: ScoreSource }) {
   const [layout, setLayout] = useState<Layout>('Wrapped');
   const [retry, setRetry] = useState(0);
 
+  const [settings, setSettings] = useState<PracticeSettings>({
+    order: 'performed',
+  });
+  const [showSetup, setShowSetup] = useState(false);
+
   // OSMD requires the horizontal layout option before loading the document.
   return (
     <ScoreCanvas
       key={`${layout}-${retry}`}
       source={source}
+      settings={settings}
+      onSettingsChange={setSettings}
+      showSetup={showSetup}
+      onToggleSetup={() => setShowSetup(!showSetup)}
       layout={layout}
       onLayoutChange={setLayout}
       onRetry={() => setRetry((value) => value + 1)}
@@ -33,17 +45,31 @@ export function ScoreViewer({ source }: { source: ScoreSource }) {
 
 type CanvasProps = {
   source: ScoreSource;
+  settings: PracticeSettings;
+  onSettingsChange: (settings: PracticeSettings) => void;
+  showSetup: boolean;
+  onToggleSetup: () => void;
   layout: Layout;
   onLayoutChange: (layout: Layout) => void;
   onRetry: () => void;
 };
 
-function ScoreCanvas({ source, layout, onLayoutChange, onRetry }: CanvasProps) {
+function ScoreCanvas({
+  source,
+  layout,
+  onLayoutChange,
+  onRetry,
+  settings,
+  onSettingsChange,
+  showSetup,
+  onToggleSetup,
+}: CanvasProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const [ready, setReady] = useState(false);
+  const [practice, setPractice] = useState<PracticeSource | null>(null);
+  const ready = !!practice;
   const [zoom, setZoom] = useState(100);
   const display = useRef<OpenSheetMusicDisplay | null>(null);
 
@@ -93,7 +119,11 @@ function ScoreCanvas({ source, layout, onLayoutChange, onRetry }: CanvasProps) {
             errors.map((message) => `Measure ${number} — ${message}`),
         ),
       ]);
-      setReady(true);
+      const scoreId =
+        source instanceof File
+          ? JSON.stringify([source.name, source.size, source.lastModified])
+          : source.path;
+      setPractice({ sheet: instance.Sheet, xml, scoreId });
     }
 
     open().catch((reason: unknown) => {
@@ -123,7 +153,7 @@ function ScoreCanvas({ source, layout, onLayoutChange, onRetry }: CanvasProps) {
       setZoom(next);
     } catch {
       display.current.AutoResizeEnabled = false;
-      setReady(false);
+      setPractice(null);
       setError('Could not redraw this score at the selected zoom.');
     }
   }
@@ -148,6 +178,15 @@ function ScoreCanvas({ source, layout, onLayoutChange, onRetry }: CanvasProps) {
             </Button>
           ))}
         </div>
+        <Button
+          size="sm"
+          variant={showSetup ? 'secondary' : 'outline'}
+          aria-expanded={showSetup}
+          disabled={!ready}
+          onClick={onToggleSetup}
+        >
+          Practice setup
+        </Button>
         <div className="flex items-center gap-1">
           <Button
             size="icon-sm"
@@ -196,6 +235,18 @@ function ScoreCanvas({ source, layout, onLayoutChange, onRetry }: CanvasProps) {
         </div>
       ) : (
         <>
+          {practice && showSetup && (
+            <Suspense
+              fallback={<p role="status">Reading practice timeline…</p>}
+            >
+              <PracticeSetup
+                source={practice}
+                settings={settings}
+                onChange={onSettingsChange}
+                hasImportWarnings={warnings.length > 0}
+              />
+            </Suspense>
+          )}
           {warnings.length > 0 && (
             <details className="max-h-32 shrink-0 overflow-auto rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer">
