@@ -35,17 +35,10 @@ export function PracticePlayer({ source, timeline }: Props) {
   }, [source, timeline]);
 
   useLayoutEffect(() => {
-    overlay.current?.update(
-      currentBeat,
-      grades,
-      revision,
-      phase === 'ended',
-      running,
-    );
-    if (phase === 'idle') {
-      source.viewport.scrollTo(0, 0);
-    }
-  }, [currentBeat, grades, revision, phase, running, source, timeline]);
+    // Bring the first staff into view on load and reset, even when the
+    // score title fills most of a short viewport.
+    overlay.current?.update(currentBeat, grades, revision, phase === 'ended');
+  }, [currentBeat, grades, revision, phase, source, timeline]);
 
   const pitches = useMemo(
     () =>

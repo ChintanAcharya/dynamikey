@@ -46,19 +46,69 @@ function measureLayout(display: OpenSheetMusicDisplay) {
       }
     }
     const anchors = [...points].sort(([a], [b]) => a - b);
-    function xAt(offset: number, length: number) {
-      let [from, x] = anchors[0];
-      for (let i = 1; i < anchors.length; i++) {
-        const [to, end] = anchors[i];
-        if (offset < to) return x + ((end - x) * (offset - from)) / (to - from);
-        from = to;
-        x = end;
-      }
+    return { top, bottom, right, anchors, system: measure.ParentMusicSystem };
+  });
+}
+
+type Anchor = { beat: number; x: number; slope: number };
+
+// Interpolate through note positions with a continuous velocity. The harmonic
+// mean of adjacent slopes keeps the cubic monotone even across uneven spacing.
+function motionPath(
+  display: OpenSheetMusicDisplay,
+  timeline: PracticeTimeline,
+) {
+  const measures = measureLayout(display);
+  let run: Anchor[] = [];
+  return timeline.visits.map((visit, i) => {
+    const bar = measures[visit.measureIndex];
+    if (!bar) return;
+    const start = visit.start.value;
+    const duration = visit.duration.value;
+    // Each uninterrupted run shares its downbeats. Keep jumps independent
+    // so repeat destinations never influence the approach to a barline.
+    const anchors = run;
+    const first = anchors.length;
+    for (const [offset, x] of bar.anchors) {
+      if (offset >= 0 && offset < duration)
+        anchors.push({ beat: start + offset, x, slope: 0 });
+    }
+    const next = timeline.visits[i + 1];
+    // The next downbeat is the endpoint of this bar. Only stop at the
+    // barline for a jump, system change or the end of the performance.
+    const continues =
+      next?.measureIndex === visit.measureIndex + 1 &&
+      measures[next.measureIndex]?.system === bar.system;
+    const last = anchors.length;
+    if (!continues) {
+      anchors.push({ beat: start + duration, x: bar.right, slope: 0 });
+      run = [];
+    }
+
+    for (let j = Math.max(1, first); j < anchors.length; j++) {
+      const point = anchors[j];
+      const prev = anchors[j - 1];
+      const slope = (point.x - prev.x) / (point.beat - prev.beat);
+      point.slope = slope;
+      if (j === 1) prev.slope = slope;
+      else if (prev.slope * slope <= 0) prev.slope = 0;
+      else prev.slope = (2 * prev.slope * slope) / (prev.slope + slope);
+    }
+
+    function xAt(beat: number) {
+      let j = first;
+      while (j + 1 < last && anchors[j + 1].beat <= beat) j++;
+      const a = anchors[j];
+      const b = anchors[j + 1];
+      const span = b.beat - a.beat;
+      const t = Math.max(0, Math.min(1, (beat - a.beat) / span));
       return (
-        x + ((right - x) * (offset - from)) / Math.max(length - from, 1e-8)
+        a.x +
+        (b.x - a.x) * t * t * (3 - 2 * t) +
+        span * t * (1 - t) * ((1 - t) * a.slope - t * b.slope)
       );
     }
-    return { top, bottom, xAt };
+    return { top: bar.top, bottom: bar.bottom, xAt };
   });
 }
 
@@ -70,7 +120,8 @@ export function attachOverlay(
 ) {
   const svg = viewport.querySelector('svg');
   if (!svg) return;
-  const layout = measureLayout(display);
+  const path = motionPath(display, timeline);
+  const startX = path[0]?.xAt(0) ?? 0;
   const layer = document.createElementNS(svgNS, 'g');
   layer.setAttribute('pointer-events', 'none');
   layer.setAttribute('aria-hidden', 'true');
@@ -154,16 +205,38 @@ export function attachOverlay(
   }
 
   let previous = '';
-  let previousSystem = -1;
+  const style = svg.style;
+  let position = { x: startX, top: 0, bottom: 0 };
+  let width = viewport.clientWidth;
+  let height = viewport.clientHeight;
+  function placeScore() {
+    const scale = 10 * display.Zoom;
+    const anchor = Math.min(
+      width * 0.5,
+      Math.max(width * 0.35, startX * scale),
+    );
+    const left = Math.max(0, position.x * scale - anchor);
+    const top =
+      position.top * scale -
+      Math.max(16, (height - (position.bottom - position.top) * scale) / 2);
+    style.translate = `${-left}px ${-top}px`;
+  }
+  const resize = new ResizeObserver(([entry]) => {
+    width = entry.contentRect.width;
+    height = entry.contentRect.height;
+    placeScore();
+  });
+  resize.observe(viewport);
+
   function update(
     beat: number,
     grades: ReadonlyMap<string, NoteGrade>,
     revision: number,
     ended: boolean,
-    follow: boolean,
   ) {
-    const visit = timeline.visits[Math.max(0, indexAt(timeline.visits, beat))];
-    const bar = layout[visit.measureIndex];
+    const index = Math.max(0, indexAt(timeline.visits, beat));
+    const visit = timeline.visits[index];
+    const bar = path[index];
     const key = [
       indexAt(timeline.attacks, beat),
       revision,
@@ -175,31 +248,20 @@ export function attachOverlay(
       previous = key;
     }
     cursor.style.display = bar && !ended ? '' : 'none';
-    if (!bar || ended) return;
-    const x = bar.xAt(
-      Math.max(0, beat - visit.start.value),
-      visit.duration.value,
-    );
+    if (!bar) return;
+    const x = bar.xAt(beat);
+    position = { x, top: bar.top, bottom: bar.bottom };
+    placeScore();
     cursor.setAttribute('x', String(x * 10 - 1));
     cursor.setAttribute('y', String(bar.top * 10));
     cursor.setAttribute('height', String((bar.bottom - bar.top) * 10));
-    if (!follow) {
-      previousSystem = -1;
-      return;
-    }
-    const scale = 10 * display.Zoom;
-    if (viewport.scrollWidth > viewport.clientWidth) {
-      viewport.scrollLeft = x * scale - viewport.clientWidth * 0.35;
-    }
-    if (previousSystem !== bar.top) {
-      previousSystem = bar.top;
-      viewport.scrollTop =
-        bar.top * scale -
-        Math.max(
-          16,
-          (viewport.clientHeight - (bar.bottom - bar.top) * scale) / 2,
-        );
-    }
   }
-  return { update, remove: () => layer.remove() };
+  return {
+    update,
+    remove() {
+      resize.disconnect();
+      svg.style.translate = '';
+      layer.remove();
+    },
+  };
 }

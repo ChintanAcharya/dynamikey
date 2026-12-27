@@ -232,9 +232,9 @@ function ScoreCanvas({
             </p>
           )}
           <div
-            className="min-h-80 flex-1 basis-0 overflow-auto rounded-xl border bg-white text-black"
+            className="min-h-0 flex-1 basis-0 overflow-clip select-none rounded-xl border bg-white text-black"
             ref={viewport}
-            tabIndex={0}
+            role="region"
             aria-label="Sheet music"
           >
             <div ref={container} />
