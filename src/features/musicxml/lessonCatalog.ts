@@ -2,24 +2,7 @@ export type LessonSource = {
   id: string;
   title: string;
   path: string;
-  hasOriginalPractice: boolean;
 };
-
-// Only the original exercises are known to work with the legacy parser.
-const originalPracticeFiles = new Set([
-  'capstone-etude.musicxml',
-  'cresc-basic.musicxml',
-  'cresc-dim-combined.musicxml',
-  'cresc-etude-waves.musicxml',
-  'cresc-gentle.musicxml',
-  'dim-basic.musicxml',
-  'dim-cresc-combined.musicxml',
-  'dim-etude-whispers.musicxml',
-  'dim-gentle.musicxml',
-  'static-contrast.musicxml',
-  'static-loud.musicxml',
-  'static-soft.musicxml',
-]);
 
 // Preserve binary MXL data and XML encodings until the score is opened.
 const lessonUrls = import.meta.glob<string>('/lessons/*.{musicxml,xml,mxl}', {
@@ -55,7 +38,6 @@ function buildCatalog(): LessonSource[] {
       id,
       title: id === stem ? toTitle(stem) : fileName,
       path,
-      hasOriginalPractice: originalPracticeFiles.has(fileName),
     });
   }
   return lessons.sort((a, b) => a.path.localeCompare(b.path));

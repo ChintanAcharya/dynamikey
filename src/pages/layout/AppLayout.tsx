@@ -1,11 +1,5 @@
 import { Suspense } from 'react';
-import {
-  Link,
-  Outlet,
-  useLocation,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { Link, Outlet, useLocation, useParams } from 'react-router';
 
 import { AppSidebar } from '@/features/app-shell/components/AppSidebar';
 import { InputRuntimeProvider } from '@/features/input/InputRuntimeContext';
@@ -23,7 +17,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
   SidebarInset,
@@ -31,7 +24,6 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { lessonView } from '@/pages/lesson/lessonView';
 
 export function AppLayout() {
   const location = useLocation();
@@ -41,9 +33,6 @@ export function AppLayout() {
     ? getLessonPath(defaultLesson.id)
     : null;
   const isInputRoute = location.pathname === '/input';
-  const [searchParams] = useSearchParams();
-  const isLegacy =
-    lessonView(selectedLesson, searchParams.get('view')) === 'legacy';
   const breadcrumbTitle = isInputRoute
     ? 'Input'
     : (selectedLesson?.title ?? 'Open score');
@@ -88,13 +77,6 @@ export function AppLayout() {
                 </BreadcrumbList>
               </Breadcrumb>
             </div>
-            {selectedLesson?.hasOriginalPractice && (
-              <Button className="mr-4 ml-auto" variant="outline" asChild>
-                <Link to={isLegacy ? '?view=score' : '?view=practice'}>
-                  {isLegacy ? 'View score' : 'Original practice'}
-                </Link>
-              </Button>
-            )}
           </header>
           <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 pt-0">
             <Suspense fallback={<RouteContentSkeleton />}>

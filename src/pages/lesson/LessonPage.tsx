@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
 
 import {
@@ -9,9 +8,6 @@ import {
 import { NoLessonsState } from '@/pages/state/NoLessonsState';
 
 import { ScoreViewer } from './components/ScoreViewer';
-import { lessonView } from './lessonView';
-
-const LessonRenderer = lazy(() => import('./components/LessonRenderer'));
 
 export function LessonPage() {
   const { id } = useParams();
@@ -26,25 +22,12 @@ export function LessonPage() {
     return <Navigate to={getLessonPath(defaultLesson.id)} replace />;
   }
 
-  const view = lessonView(selectedLesson, searchParams.get('view'));
-  if (view !== 'legacy') {
-    return (
-      <ScoreViewer
-        key={`${selectedLesson.id}-${view}`}
-        source={selectedLesson}
-        initialPractice={view === 'interactive'}
-      />
-    );
-  }
-
+  const initialPractice = searchParams.get('view') !== 'score';
   return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <div className="flex h-full min-h-0 flex-col">
-        <LessonRenderer
-          key={selectedLesson.id}
-          selectedLesson={selectedLesson}
-        />
-      </div>
-    </Suspense>
+    <ScoreViewer
+      key={`${selectedLesson.id}-${initialPractice}`}
+      source={selectedLesson}
+      initialPractice={initialPractice}
+    />
   );
 }
