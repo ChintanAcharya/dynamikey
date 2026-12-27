@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
-import { PauseIcon, PlayIcon, RotateCcwIcon } from 'lucide-react';
+import { TransportButtons } from '@/features/transport/TransportButtons';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Slider } from '@/components/ui/slider';
 import type { TransportPhase } from '@/features/transport/transportClock';
@@ -36,16 +35,11 @@ function VexFlowStaffPlayer({
     <Card className="w-full">
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-3">
-            <Button type="button" size="lg" onClick={onPlayPause}>
-              {isRunning ? <PauseIcon /> : <PlayIcon />}
-              {isRunning ? 'Pause' : 'Play'}
-            </Button>
-            <Button type="button" variant="outline" size="lg" onClick={onReset}>
-              <RotateCcwIcon />
-              Reset
-            </Button>
-          </div>
+          <TransportButtons
+            isRunning={isRunning}
+            onPlayPause={onPlayPause}
+            onReset={onReset}
+          />
 
           <div className="flex min-w-0 flex-1 gap-4 items-center">
             <div className="space-y-2 flex-1">

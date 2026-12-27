@@ -1,3 +1,4 @@
+import { gradeTimingWindow } from '@/features/scoring/scoringEngine';
 import { useCallback, useMemo, useState } from 'react';
 import { formatMidiNote } from '@/features/input/lib/noteUtils';
 import type { Lesson, NoteEvent } from '@/features/musicxml/lessonModel';
@@ -8,7 +9,7 @@ import VexFlowStaffFeedback from './components/VexFlowStaffFeedback';
 import VexFlowStaffInfo from './components/VexFlowStaffInfo';
 import VexFlowStaffPlayer from './components/VexFlowStaffPlayer';
 import useLessonTransport from './hooks/useLessonTransport';
-import useMetronomeAudio from './hooks/useMetronomeAudio';
+import useMetronomeAudio from '@/features/transport/useMetronomeAudio';
 import useMidiLessonFeedback from './hooks/useMidiLessonFeedback';
 import { getLessonLastBeat } from './lib/lessonMetrics';
 
@@ -16,20 +17,6 @@ type VexFlowStaffProps = {
   lesson: Lesson;
 };
 
-type TimingGrade =
-  | 'Too Early'
-  | 'Early'
-  | 'Good'
-  | 'Perfect'
-  | 'Late'
-  | 'Too Late';
-
-const TIMING_GRADE_THRESHOLDS = {
-  perfect: 0.15,
-  good: 0.4,
-  earlyLate: 0.65,
-  too: 0.9,
-};
 const MIN_TIMING_WINDOW_MS = 1;
 const MISS_GRACE_MS = 30;
 
@@ -61,16 +48,7 @@ function VexFlowStaff({ lesson }: VexFlowStaffProps) {
   const velocityTolerance = lesson.scoring.velocityTolerance;
 
   const gradeTiming = useCallback(
-    (deltaBeats: number): TimingGrade => {
-      const ratio = timingWindowBeats > 0 ? deltaBeats / timingWindowBeats : 0;
-      if (ratio <= -TIMING_GRADE_THRESHOLDS.too) return 'Too Early';
-      if (ratio <= -TIMING_GRADE_THRESHOLDS.earlyLate) return 'Early';
-      if (ratio <= -TIMING_GRADE_THRESHOLDS.good) return 'Good';
-      if (Math.abs(ratio) <= TIMING_GRADE_THRESHOLDS.perfect) return 'Perfect';
-      if (ratio < TIMING_GRADE_THRESHOLDS.earlyLate) return 'Good';
-      if (ratio < TIMING_GRADE_THRESHOLDS.too) return 'Late';
-      return 'Too Late';
-    },
+    (deltaBeats: number) => gradeTimingWindow(deltaBeats, timingWindowBeats),
     [timingWindowBeats],
   );
 
