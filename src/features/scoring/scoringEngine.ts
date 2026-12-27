@@ -1,7 +1,10 @@
 // src/features/scoring/scoringEngine.ts
 
 import type { MidiNoteEvent } from '@/features/input/types';
-import type { TransportSnapshot } from '@/features/transport/transportClock';
+import type {
+  TransportClock,
+  TransportSnapshot,
+} from '@/features/transport/transportClock';
 
 const FLASH_BEAT_EPSILON = 1e-3;
 
@@ -86,7 +89,15 @@ export type MissDeadlineFn = (
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
+type PerformanceTiming = {
+  clock: TransportClock;
+  windowMs: number;
+  missGraceMs: number;
+};
+
 export type ScoringEngineConfig = {
+  /** For variable tempo and simultaneous attacks, measure timing in wall milliseconds. */
+  performanceTiming?: PerformanceTiming;
   notes: readonly ScoringNote[];
   tempoBpm: number;
   totalBeats: number;
@@ -102,6 +113,25 @@ export type ScoringEngineConfig = {
 };
 
 // ── Default implementations ───────────────────────────────────────────────────
+
+const TIMING_GRADE_THRESHOLDS = {
+  perfect: 0.15,
+  good: 0.4,
+  earlyLate: 0.65,
+  too: 0.9,
+};
+
+/** Signed timing error relative to the allowed window, both in the same unit. */
+export function gradeTimingWindow(delta: number, window: number) {
+  const ratio = window > 0 ? delta / window : 0;
+  if (ratio <= -TIMING_GRADE_THRESHOLDS.too) return 'Too Early';
+  if (ratio <= -TIMING_GRADE_THRESHOLDS.earlyLate) return 'Early';
+  if (ratio <= -TIMING_GRADE_THRESHOLDS.good) return 'Good';
+  if (Math.abs(ratio) <= TIMING_GRADE_THRESHOLDS.perfect) return 'Perfect';
+  if (ratio < TIMING_GRADE_THRESHOLDS.earlyLate) return 'Good';
+  if (ratio < TIMING_GRADE_THRESHOLDS.too) return 'Late';
+  return 'Too Late';
+}
 
 export function defaultTimingGrader(
   beatDelta: number,
@@ -182,6 +212,7 @@ const IDLE_SNAPSHOT: TransportSnapshot = {
 };
 
 export class ScoringEngine {
+  private readonly performanceTiming?: PerformanceTiming;
   private readonly notes: readonly ScoringNote[];
   private tempoBpm: number;
   private readonly totalBeats: number;
@@ -204,6 +235,7 @@ export class ScoringEngine {
   private readonly gradeListeners = new Set<(grade: NoteGrade) => void>();
 
   constructor(config: ScoringEngineConfig) {
+    this.performanceTiming = config.performanceTiming;
     this.notes = config.notes;
     this.tempoBpm = config.tempoBpm;
     this.totalBeats = config.totalBeats;
@@ -253,25 +285,86 @@ export class ScoringEngine {
   onInputEvent(event: MidiNoteEvent): ScoringState | null {
     if (event.type !== 'noteon') return null;
 
-    const snapshot = this.resolveSnapshotAtTimestamp(event.timestamp);
-    if (snapshot.phase !== 'playing') return null;
+    const timing = this.performanceTiming;
+    const snapshot = timing
+      ? timing.clock.snapshotAt(event.timestamp)
+      : this.resolveSnapshotAtTimestamp(event.timestamp);
+    // The first attack has the same early tolerance as every later one.
+    const earlyStart =
+      timing &&
+      snapshot.phase === 'count-in' &&
+      timing.clock.elapsedAtBeat(0) - snapshot.elapsedMs <= timing.windowMs;
+    if (snapshot.phase !== 'playing' && !earlyStart) return null;
 
     this.applyMissDeadlines(snapshot);
 
-    const matchIndex = this.matchNote(
-      event.midiNote,
-      snapshot.currentBeat,
-      this.notes,
-      this.noteStatuses,
-      this.timingWindowBeats,
-    );
+    const matchIndex = timing
+      ? this.matchPerformedNote(event.midiNote, snapshot.elapsedMs, timing)
+      : this.matchNote(
+          event.midiNote,
+          snapshot.currentBeat,
+          this.notes,
+          this.noteStatuses,
+          this.timingWindowBeats,
+        );
     if (matchIndex < 0) return null;
 
-    const note = this.notes[matchIndex];
-    const beatDelta = snapshot.currentBeat - note.absoluteBeat;
+    const matched = this.notes[matchIndex];
+    const beatDelta = snapshot.currentBeat - matched.absoluteBeat;
+    const timingGrade = timing
+      ? gradeTimingWindow(
+          snapshot.elapsedMs - timing.clock.elapsedAtBeat(matched.absoluteBeat),
+          timing.windowMs,
+        )
+      : this.gradeTiming(beatDelta, this.tempoBpm);
+    this.gradeInput(matched, event, beatDelta, timingGrade);
+    if (timing) {
+      // One keyboard attack covers every written head at this unison.
+      // Retain independent velocity targets and grades for each head.
+      for (let i = matchIndex + 1; i < this.notes.length; i++) {
+        const other = this.notes[i];
+        if (other.absoluteBeat !== matched.absoluteBeat) break;
+        if (
+          other.midiNote === matched.midiNote &&
+          !this.noteStatuses.has(other.id)
+        ) {
+          this.gradeInput(other, event, beatDelta, timingGrade);
+        }
+      }
+    }
+    return this.buildState();
+  }
+
+  private matchPerformedNote(
+    pitch: number,
+    elapsedMs: number,
+    timing: PerformanceTiming,
+  ) {
+    let closest = -1;
+    let distance = Infinity;
+    for (let i = this.nextPendingIndex; i < this.notes.length; i++) {
+      const note = this.notes[i];
+      const delta = timing.clock.elapsedAtBeat(note.absoluteBeat) - elapsedMs;
+      if (delta > timing.windowMs) break;
+      if (note.midiNote !== pitch || this.noteStatuses.has(note.id)) continue;
+      const gap = Math.abs(delta);
+      if (gap <= timing.windowMs && gap < distance) {
+        closest = i;
+        distance = gap;
+      }
+    }
+    return closest;
+  }
+
+  private gradeInput(
+    note: ScoringNote,
+    event: MidiNoteEvent,
+    beatDelta: number,
+    timingGrade: string,
+  ) {
     const velocityDelta = event.velocity - note.velocityTarget;
     const velocityDeltaAbs = Math.abs(velocityDelta);
-    const timingGrade = this.gradeTiming(beatDelta, this.tempoBpm);
+
     const status = this.classifyHit({
       note,
       event,
@@ -303,8 +396,6 @@ export class ScoringEngine {
     for (const listener of this.gradeListeners) {
       listener(grade);
     }
-
-    return this.buildState();
   }
 
   /** Returns current state without mutating. Safe to call any time. */
@@ -406,18 +497,19 @@ export class ScoringEngine {
 
     while (index < this.notes.length) {
       const note = this.notes[index];
-      const missDeadline = this.getMissDeadline(
-        note,
-        this.timingWindowBeats,
-        this.missGraceBeats,
-      );
-
-      if (
-        snapshot.phase === 'playing' &&
-        snapshot.currentBeat <= missDeadline
-      ) {
-        break;
-      }
+      const timing = this.performanceTiming;
+      const pending = timing
+        ? snapshot.elapsedMs <=
+          timing.clock.elapsedAtBeat(note.absoluteBeat) +
+            timing.windowMs +
+            timing.missGraceMs
+        : snapshot.currentBeat <=
+          this.getMissDeadline(
+            note,
+            this.timingWindowBeats,
+            this.missGraceBeats,
+          );
+      if (snapshot.phase === 'playing' && pending) break;
 
       if (!this.noteStatuses.has(note.id)) {
         this.noteStatuses.set(note.id, 'miss');
