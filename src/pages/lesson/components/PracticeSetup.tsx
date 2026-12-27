@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import type { MusicSheet } from 'opensheetmusicdisplay';
+import { PracticePlayer } from './PracticePlayer';
+import type { MusicSheet, OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { formatMidiNote } from '@/features/input/lib/noteUtils';
 import type {
   PracticeOrder,
@@ -15,6 +16,9 @@ export type PracticeSettings = {
 
 export type PracticeSource = {
   sheet: MusicSheet;
+  display: OpenSheetMusicDisplay;
+  viewport: HTMLDivElement;
+  render: number;
   xml: string;
   scoreId: string;
 };
@@ -27,7 +31,9 @@ type Props = {
 };
 
 function readTimeline(
-  { sheet, xml, scoreId }: PracticeSource,
+  sheet: MusicSheet,
+  xml: string,
+  scoreId: string,
   order: PracticeOrder,
 ) {
   try {
@@ -70,7 +76,11 @@ export default function PracticeSetup({
   hasImportWarnings,
 }: Props) {
   const { order, partId, staff } = settings;
-  const result = useMemo(() => readTimeline(source, order), [source, order]);
+  const { sheet, xml, scoreId } = source;
+  const result = useMemo(
+    () => readTimeline(sheet, xml, scoreId, order),
+    [sheet, xml, scoreId, order],
+  );
   const selection = useMemo(
     () =>
       result instanceof Error ? null : selectTimeline(result, partId, staff),
@@ -148,12 +158,18 @@ export default function PracticeSetup({
           {selection && summary(selection)}
         </p>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {blocked
-          ? 'Grading is unavailable for this selection.'
-          : 'Preview only. The full score stays visible.'}
-        {hasImportWarnings && ' Review the import warnings.'}
-      </p>
+      {blocked || !selection ? (
+        <p className="text-xs text-muted-foreground">
+          Grading is unavailable for this selection.
+          {hasImportWarnings && ' Review the import warnings.'}
+        </p>
+      ) : (
+        <PracticePlayer
+          key={JSON.stringify([partId, staff, order])}
+          source={source}
+          timeline={selection}
+        />
+      )}
       {result instanceof Error && <p role="alert">{result.message}</p>}
       {selection && selection.warnings.length > 0 && (
         <ul className="max-h-24 list-disc overflow-auto pl-5">

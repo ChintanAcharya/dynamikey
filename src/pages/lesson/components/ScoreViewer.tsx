@@ -109,6 +109,13 @@ function ScoreCanvas({
           'The imported part or measure count differs from the file. Some notation may be missing.',
         );
       }
+      instance.OnRender = () => {
+        if (!signal.aborted)
+          setPractice(
+            (previous) =>
+              previous && { ...previous, render: previous.render + 1 },
+          );
+      };
       instance.render();
       display.current = instance;
       setWarnings([
@@ -123,7 +130,15 @@ function ScoreCanvas({
         source instanceof File
           ? JSON.stringify([source.name, source.size, source.lastModified])
           : source.path;
-      setPractice({ sheet: instance.Sheet, xml, scoreId });
+      if (viewport.current)
+        setPractice({
+          sheet: instance.Sheet,
+          xml,
+          scoreId,
+          display: instance,
+          viewport: viewport.current,
+          render: 0,
+        });
     }
 
     open().catch((reason: unknown) => {
@@ -185,7 +200,7 @@ function ScoreCanvas({
           disabled={!ready}
           onClick={onToggleSetup}
         >
-          Practice setup
+          {showSetup ? 'Close practice' : 'Practice setup'}
         </Button>
         <div className="flex items-center gap-1">
           <Button

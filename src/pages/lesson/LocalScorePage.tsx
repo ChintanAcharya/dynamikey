@@ -54,8 +54,8 @@ export default function LocalScorePage() {
             <FolderOpenIcon /> Choose file
           </Button>
           <p className="text-xs text-muted-foreground">
-            Files stay in your browser. Practice is available for bundled
-            exercises.
+            Files stay in your browser. Choose Practice setup after opening a
+            score.
           </p>
         </section>
       )}

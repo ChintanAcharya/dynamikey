@@ -89,7 +89,7 @@ export function AppLayout() {
             {selectedLesson?.hasPractice && (
               <Button className="mr-4 ml-auto" variant="outline" asChild>
                 <Link to={isScore ? '?view=practice' : '?view=score'}>
-                  {isScore ? 'Practice' : 'View score'}
+                  {isScore ? 'Original practice' : 'View score'}
                 </Link>
               </Button>
             )}
