@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  Component,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { MinusIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { Link } from 'react-router';
@@ -253,16 +261,18 @@ function ScoreCanvas({
       ) : (
         <>
           {practice && showSetup && (
-            <Suspense
-              fallback={<p role="status">Reading practice timeline…</p>}
-            >
-              <PracticeSetup
-                source={practice}
-                settings={settings}
-                onChange={onSettingsChange}
-                hasImportWarnings={warnings.length > 0}
-              />
-            </Suspense>
+            <PracticeBoundary>
+              <Suspense
+                fallback={<p role="status">Reading practice timeline…</p>}
+              >
+                <PracticeSetup
+                  source={practice}
+                  settings={settings}
+                  onChange={onSettingsChange}
+                  hasImportWarnings={warnings.length > 0}
+                />
+              </Suspense>
+            </PracticeBoundary>
           )}
           {warnings.length > 0 && (
             <details className="max-h-32 shrink-0 overflow-auto rounded-lg border p-3 text-sm">
@@ -294,4 +304,24 @@ function ScoreCanvas({
       )}
     </section>
   );
+}
+
+// Keep the rendered score available if practice fails to load or initialize.
+class PracticeBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <p role="alert" className="text-sm">
+          Practice is unavailable. You can still read the score.
+        </p>
+      );
+    }
+    return this.props.children;
+  }
 }
