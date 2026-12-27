@@ -93,6 +93,8 @@ function ScoreCanvas({
         backend: 'svg',
         autoResize: true,
         renderSingleHorizontalStaffline: layout === 'Horizontal',
+        newSystemFromXML: layout === 'Wrapped',
+        newSystemFromNewPageInXML: layout === 'Wrapped',
         disableCursor: true,
         followCursor: false,
       });
