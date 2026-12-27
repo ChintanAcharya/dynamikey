@@ -97,7 +97,7 @@ export function AppSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="[scrollbar-width:none]">
         <NavMain items={navItems} />
       </SidebarContent>
     </Sidebar>

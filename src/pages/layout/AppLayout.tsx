@@ -39,14 +39,16 @@ export function AppLayout() {
 
   return (
     <InputRuntimeProvider>
-      <SidebarProvider>
+      <SidebarProvider
+        className={isInputRoute ? undefined : 'h-dvh min-h-0 overflow-clip'}
+      >
         <AppSidebar
           defaultLessonPath={defaultLessonPath}
           lessons={lessons}
           selectedLessonId={selectedLesson?.id ?? ''}
         />
         <SidebarInset className="min-w-0">
-          <header className="flex h-16 shrink-0 items-center gap-2">
+          <header className="flex h-16 shrink-0 items-center gap-2 [@media(max-height:500px)]:h-10">
             <div className="flex min-w-0 items-center gap-2 px-4">
               <SidebarTrigger className="-ml-1" />
               <Separator
