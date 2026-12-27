@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { subscribeInput } from '@/features/input/lib/inputBus';
-import { DEFAULT_SCORING } from '@/features/musicxml/lessonModel';
 import {
   ScoringEngine,
   type NoteGrade,
@@ -12,7 +11,9 @@ import {
 import useMetronomeAudio from '@/features/transport/useMetronomeAudio';
 import type { PracticeTimeline } from './model';
 
+const windowMs = 200;
 const missGraceMs = 30;
+const velocityTolerance = 12;
 
 function meterPulse(meter: PracticeTimeline['maps']['meter'][number]) {
   // Compound meters such as 6/8 and 9/8 count in dotted beats.
@@ -31,7 +32,6 @@ function createSession(
   const tempoBpm = tempo[0].bpm;
   const totalBeats = timeline.duration.value;
   const last = timeline.attacks.at(-1);
-  const windowMs = DEFAULT_SCORING.timingToleranceMs;
   const clock = new TransportClock({
     tempoBpm,
     totalBeats,
@@ -51,12 +51,10 @@ function createSession(
         velocityTarget: note.velocityTarget,
       })),
     ),
-    performanceTiming: { clock, windowMs, missGraceMs },
-    tempoBpm,
-    totalBeats,
-    timingWindowBeats: (windowMs * tempoBpm) / 60000,
-    missGraceBeats: (missGraceMs * tempoBpm) / 60000,
-    velocityTolerance: DEFAULT_SCORING.velocityTolerance,
+    clock,
+    windowMs,
+    missGraceMs,
+    velocityTolerance,
   });
 
   const grades = new Map<string, NoteGrade>();
