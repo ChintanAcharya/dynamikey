@@ -31,6 +31,7 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { lessonView } from '@/pages/lesson/lessonView';
 
 export function AppLayout() {
   const location = useLocation();
@@ -41,7 +42,8 @@ export function AppLayout() {
     : null;
   const isInputRoute = location.pathname === '/input';
   const [searchParams] = useSearchParams();
-  const isScore = searchParams.get('view') === 'score';
+  const isLegacy =
+    lessonView(selectedLesson, searchParams.get('view')) === 'legacy';
   const breadcrumbTitle = isInputRoute
     ? 'Input'
     : (selectedLesson?.title ?? 'Open score');
@@ -86,10 +88,10 @@ export function AppLayout() {
                 </BreadcrumbList>
               </Breadcrumb>
             </div>
-            {selectedLesson?.hasPractice && (
+            {selectedLesson?.hasOriginalPractice && (
               <Button className="mr-4 ml-auto" variant="outline" asChild>
-                <Link to={isScore ? '?view=practice' : '?view=score'}>
-                  {isScore ? 'Original practice' : 'View score'}
+                <Link to={isLegacy ? '?view=score' : '?view=practice'}>
+                  {isLegacy ? 'View score' : 'Original practice'}
                 </Link>
               </Button>
             )}

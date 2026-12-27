@@ -2,11 +2,11 @@ export type LessonSource = {
   id: string;
   title: string;
   path: string;
-  hasPractice: boolean;
+  hasOriginalPractice: boolean;
 };
 
 // Only the original exercises are known to work with the legacy parser.
-const practiceFiles = new Set([
+const originalPracticeFiles = new Set([
   'capstone-etude.musicxml',
   'cresc-basic.musicxml',
   'cresc-dim-combined.musicxml',
@@ -55,7 +55,7 @@ function buildCatalog(): LessonSource[] {
       id,
       title: id === stem ? toTitle(stem) : fileName,
       path,
-      hasPractice: practiceFiles.has(fileName),
+      hasOriginalPractice: originalPracticeFiles.has(fileName),
     });
   }
   return lessons.sort((a, b) => a.path.localeCompare(b.path));

@@ -26,14 +26,20 @@ type ScoreSource = LessonSource | File;
 const layouts = ['Wrapped', 'Horizontal'] as const;
 type Layout = (typeof layouts)[number];
 
-export function ScoreViewer({ source }: { source: ScoreSource }) {
+export function ScoreViewer({
+  source,
+  initialPractice = false,
+}: {
+  source: ScoreSource;
+  initialPractice?: boolean;
+}) {
   const [layout, setLayout] = useState<Layout>('Wrapped');
   const [retry, setRetry] = useState(0);
 
   const [settings, setSettings] = useState<PracticeSettings>({
     order: 'performed',
   });
-  const [showSetup, setShowSetup] = useState(false);
+  const [showSetup, setShowSetup] = useState(initialPractice);
 
   // OSMD requires the horizontal layout option before loading the document.
   return (
@@ -205,12 +211,12 @@ function ScoreCanvas({
         </div>
         <Button
           size="sm"
-          variant={showSetup ? 'secondary' : 'outline'}
-          aria-expanded={showSetup}
+          variant={showSetup && ready ? 'secondary' : 'default'}
+          aria-expanded={showSetup && ready}
           disabled={!ready}
           onClick={onToggleSetup}
         >
-          {showSetup ? 'Close practice' : 'Practice setup'}
+          {showSetup && ready ? 'Close practice' : 'Practice setup'}
         </Button>
         <div className="flex items-center gap-1">
           <Button

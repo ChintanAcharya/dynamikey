@@ -9,6 +9,7 @@ import {
 import { NoLessonsState } from '@/pages/state/NoLessonsState';
 
 import { ScoreViewer } from './components/ScoreViewer';
+import { lessonView } from './lessonView';
 
 const LessonRenderer = lazy(() => import('./components/LessonRenderer'));
 
@@ -25,8 +26,15 @@ export function LessonPage() {
     return <Navigate to={getLessonPath(defaultLesson.id)} replace />;
   }
 
-  if (!selectedLesson.hasPractice || searchParams.get('view') === 'score') {
-    return <ScoreViewer key={selectedLesson.id} source={selectedLesson} />;
+  const view = lessonView(selectedLesson, searchParams.get('view'));
+  if (view !== 'legacy') {
+    return (
+      <ScoreViewer
+        key={`${selectedLesson.id}-${view}`}
+        source={selectedLesson}
+        initialPractice={view === 'interactive'}
+      />
+    );
   }
 
   return (
