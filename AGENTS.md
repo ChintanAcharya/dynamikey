@@ -24,12 +24,13 @@ The app is a single-page React 19 + TypeScript app built with Vite 8. Path alias
 
 1. **Lesson catalog** (`src/features/musicxml/lessonCatalog.ts`) — uses `import.meta.glob` to discover `.musicxml`, `.xml` and `.mxl` files in `lessons/` at build time. `loadLessonFile` fetches a Blob on demand.
 2. **Score viewer** — `src/features/musicxml/scoreLoader.ts` prepares XML for OSMD, including MXL extraction and timewise conversion. The viewer bypasses the practice parser.
-3. **Practice parser** (`src/features/musicxml/musicXmlParser.ts`) — converts raw MusicXML into the `Lesson` type defined in `lessonModel.ts`. The model normalises pitch (`midiNote`), timing (`startBeat`, `durationBeats`), and dynamics.
-4. **VexFlow practice renderer** (`src/features/vexflowStaff/lib/renderLesson.ts`) — takes a `Lesson` and an `HTMLDivElement`, lays out measures into lines, and draws directly to an SVG via VexFlow 4. The layout pipeline is: `prepareMeasures` → `splitMeasuresIntoLines` → `rebalanceLines` → stave/voice drawing → hairpin overlays.
+3. **Practice timeline** (`src/features/practice/timeline.ts`) reads the loaded OSMD sheet and XML to resolve visits, pitch, timing and expression for the selected part or staff. Keep the score readable if grading is unavailable.
+4. **Overlay** (`src/features/practice/scoreOverlay.ts`) maps positions and grades to the OSMD SVG after each reflow.
+5. **Original practice** uses `musicXmlParser.ts` and `src/features/vexflowStaff/lib/scrollingRenderer.ts` only for the 12 original exercises during the validation release.
 
 ### Transport
 
-`TransportClock` (`src/features/transport/transportClock.ts`) is a plain class that advances beats from `performance.now()`. It supports count-in, play, pause, and end phases. The `useLessonTransport` hook drives a `requestAnimationFrame` loop that calls `transport.update()` each frame and publishes a `TransportSnapshot` to React state.
+`TransportClock` (`src/features/transport/transportClock.ts`) is a plain class that advances beats from `performance.now()`. It supports count-in, play, pause, and end phases. `src/features/practice/usePracticeSession.ts` drives the clock and metronome with the score tempo and meter maps. Original practice uses `useLessonTransport`.
 
 ### Input
 
@@ -42,13 +43,13 @@ Two input sources share a single pub/sub bus (`src/features/input/lib/inputBus.t
 
 ### Feedback / scoring
 
-`useMidiLessonFeedback` (`src/features/vexflowStaff/hooks/useMidiLessonFeedback.ts`) subscribes to the input bus and compares incoming notes against the lesson timeline using the `ScoringConfig` from `lessonModel.ts` (timing tolerance, velocity tolerance, pitch strictness).
+`usePracticeSession` connects the input bus to `src/features/scoring/scoringEngine.ts` for timing and velocity feedback per occurrence. Original practice uses `useMidiLessonFeedback`.
 
 ### Pages & routing
 
 Routes are defined in `App.tsx` using React Router 7. Pages (`src/pages/`) are lazy-loaded:
 
-- `/lesson/:id` — `LessonPage` (viewer for new scores, practice for bundled exercises, ?view=score to switch to OSMD)
+- `/lesson/:id` — `LessonPage` (OSMD with practice open, `?view=score` to collapse it, `?view=practice` for original exercises only)
 - `/score` — local MusicXML viewer
 - `/input` — `InputPage` (MIDI device management + mock keyboard)
 
@@ -60,4 +61,4 @@ Routes are defined in `App.tsx` using React Router 7. Pages (`src/pages/`) are l
 
 ### Adding a lesson
 
-Drop a `.musicxml`, `.xml` or `.mxl` file into `lessons/`. Vite's glob import picks it up automatically on the next dev server restart or build for viewing. Practice remains limited to the original bundled exercises.
+Drop a `.musicxml`, `.xml` or `.mxl` file into `lessons/`. Vite's glob import picks it up automatically on the next dev server restart or build for viewing and supported practice. See [manual validation](docs/osmd-migration.md#phase-4--manual-validation-and-cutover) and [rollback instructions](CONTRIBUTING.md#score-changes).

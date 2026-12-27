@@ -1,6 +1,6 @@
 # OpenSheetMusicDisplay migration plan
 
-**Decision** Proceed with a viewer prototype on OSMD 3.0.0. Keep the practice cutover conditional on the checks below. This review covers public documentation and tagged source. See the phase 1 browser observations below. The Bach arrangement remains unverified.
+**Validation status** OSMD 3.0.0 is the catalog default for local validation. The original exercises retain a rollback path. See [phase 4](#phase-4--manual-validation-and-cutover) for measurements and outstanding release checks and the [support matrix](../README.md#score-support) for grading limits.
 
 ## Feasibility review
 
@@ -33,7 +33,7 @@ The first milestone is opening a score even when Dynamikey cannot grade it. The 
 
 ## Architecture and rollout
 
-Today [LessonRenderer](../src/pages/lesson/components/LessonRenderer.tsx) waits for [the lesson parser](../src/features/musicxml/musicXmlParser.ts) before it can show anything. The parser selects the first part and drops rests. The [renderer](../src/features/vexflowStaff/lib/measurePrep.ts) then puts every pitch in one voice. Changing voice strictness alone would still misrepresent simultaneous events.
+The original practice path through [LessonRenderer](../src/pages/lesson/components/LessonRenderer.tsx) waits for [the lesson parser](../src/features/musicxml/musicXmlParser.ts) before it can show anything. The parser selects the first part and drops rests. The [renderer](../src/features/vexflowStaff/lib/measurePrep.ts) then puts every pitch in one voice. Changing voice strictness alone would still misrepresent simultaneous events.
 
 Use one loaded score for two consumers. OSMD draws the notation. A separate adapter extracts practice data from OSMD's source model and consults the original XML for missing semantics. Keep OSMD types inside the integration layer. Never rebuild notation from the practice timeline.
 
@@ -58,7 +58,7 @@ Ship the viewer alongside legacy practice first. Keep the existing lesson URLs a
 
 **Exit checks** All 12 lessons open through OSMD with the custom parser bypassed. Verify a multipart score, piano grand staff, rests, tuplets and an MXL archive against a trusted reference. A malformed file produces a recoverable error. Switching scores leaves one active viewer. Measure initial render and resize time on a long score.
 
-**Bach regression** The reported _Air on the G String_ file is absent from this checkout. When available, record the exact arrangement, file hash, format and original failure. Compare visible parts, first and last measures, clefs, voice alignment and dynamics with the source. Use an authorized multipart fixture in the meantime and keep the exact reproduction open.
+**Bach regression at phase 1** The reported _Air on the G String_ file is absent from this checkout. When available, record the exact arrangement, file hash, format and original failure. Compare visible parts, first and last measures, clefs, voice alignment and dynamics with the source. Use an authorized multipart fixture in the meantime and keep the exact reproduction open.
 
 ### Phase 1 browser observations
 
@@ -132,6 +132,37 @@ Use the checklist below during manual review. Automated tests are deferred until
 4. Remove obsolete VexFlow drawing, layout, duration and hairpin code after validation. Remove direct dependencies only after checking remaining imports. Update README, AGENTS.md and contributor instructions with the new architecture, manual checklist and known limitations.
 
 **Done when** The manual checks pass, existing practice behavior is accounted for, and the support matrix distinguishes display, interactive practice and known limitations. Keep the specific Bach issue open until the original file passes.
+
+### Phase 4 validation record
+
+Checked in the macOS in-app browser reporting Chrome 159 with Vite in development mode. Private scores and temporary variants were removed before the production build. Node 24.24.0 passed lint, typecheck and build. Vite warned about large OSMD and legacy chunks and the browser externalization of `stream` from `sax`.
+
+| Score or action                                                        | Expected                                                             | Observed                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12 bundled exercises                                                   | Retain every measure and all phase 2 targets                         | 66 measures and 276 pitches, all gradable with no OSMD import errors. Capstone opened with 32 notes and practice expanded.                                                                                                                                                        |
+| Static Soft as partwise XML, MXL and timewise XML                      | Same timeline counts, distinct routes for duplicate names            | Each produced two measures and eight pitches. The original URL stayed intact.                                                                                                                                                                                                     |
+| Malformed XML and incomplete ZIP, then valid MXL                       | Actionable errors and recovery                                       | Both showed the cause, retry and file selection. The next score opened normally.                                                                                                                                                                                                  |
+| Long score → clef and key change variant → Capstone                    | Last selection wins                                                  | Capstone settled on eight measures. The two-measure variant rendered without import errors. The viewer initially ignored the explicit system break. After enabling XML breaks in wrapped mode, the second line showed the bass clef and two sharps. Horizontal stayed continuous. |
+| Bach, Air on the G String, Level 1                                     | Show both piano staves and exclude the unselected staff from grading | Six measures, 30 notes, both clefs visible. Staff 2 retained both staves and finished with exactly 12 misses without input at 200% speed.                                                                                                                                         |
+| Clair de lune MXL                                                      | No skipped directions in measures 26, 66, 68 or 71                   | No import warnings appeared. Practice showed 72 measures and 1,504 notes across two staves.                                                                                                                                                                                       |
+| Capstone with and without [rollback](../CONTRIBUTING.md#score-changes) | Preserve both original practice and OSMD                             | Original practice opened via link and as the rollback default. View score returned to OSMD with practice closed. Clair de lune still used OSMD during rollback.                                                                                                                   |
+
+The local Bach file was `air-on-the-g-string-level-1.musicxml`, a partwise score with a backup in every measure, SHA-256 `518bf0e12ab6df6d6d6d4a83ae224f0879687d7b1f98203c98fbdc0cee3cbd38`. It renders successfully. The original report did not identify the edition or hash, so the result applies to this arrangement.
+
+### Performance and release checks
+
+Repeat the first Static Soft measure 160 times with a system break halfway. For comparison enable `newSystemFromXML` in both benchmark layouts. The app only enables it in wrapped mode. With libraries loaded, time OSMD load and synchronous rendering at 940 CSS pixels, then reflow at 650. Attach the overlay and advance half a quarter per animation frame for 120 frames with scrolling enabled. Remove the overlay and destroy the display between runs. Times below are milliseconds and exclude file preparation and paint from render timings.
+
+| Layout     | Phase 1 render / reflow | Phase 4 load | Render / reflow, two runs | Frame interval p95 | Provisional render / reflow budget |
+| ---------- | ----------------------- | ------------ | ------------------------- | ------------------ | ---------------------------------- |
+| Wrapped    | 49 / 56                 | 20, 23       | 55 / 65 and 56 / 67       | 16.8, 17.6         | 75 / 85                            |
+| Horizontal | 149 / 143               | 22, 21       | 179 / 161 and 161 / 157   | 16.8, 17.6         | 225 / 215                          |
+
+For this fixture, investigate synchronous timings above roughly 1.5 times phase 1, frame p95 above 25 ms at 60 Hz or sampled JS heap above 160 MiB for the same sequence. Overlay setup took 2–3 ms. Heap samples started at 15 MiB, reached 130 MiB and ended at 51 MiB with zero SVGs remaining in the score container. These samples exclude native memory and can miss peaks. Phase 1 lacks heap, frame and device details. The higher render times need a controlled comparison before release.
+
+**Release remains pending.** Repeat the comparison on matched hardware with a long orchestral score through the last measure. Verify the phase 3 chord, repeat, restart and resize checks with physical MIDI alongside mock input and listen for click alignment across tempo changes. Investigate unexplained slowdowns, missing parts or displaced grades before shipping.
+
+The unused multiline renderer and line splitting code are removed. Keep the scrolling renderer, parser, duration and hairpin helpers and their dependencies for one validation release. After sign-off, remove the fallback and check remaining imports before dropping packages.
 
 ## OSMD references
 

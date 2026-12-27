@@ -10,17 +10,20 @@ The viewer uses OpenSheetMusicDisplay 3.0.0 and supports wrapped and horizontal 
 
 ## Practising lessons
 
-Open **Practice setup** in the score viewer. Select the part, staff and repeat order, then choose **Play**. After a one-measure count-in, follow the blue cursor and play the marked notes. Use a MIDI keyboard or the mock keyboard configured on the Input page. The mock keys cover C4 through C5.
+Catalog lessons open in OSMD with practice controls visible. For a local file, choose **Practice setup**. Select the part, staff and repeat order, then choose **Play**. After a one-measure count-in, follow the blue cursor and play the marked notes. Use a MIDI keyboard or the mock keyboard configured on the Input page. The mock keys cover C4 through C5.
 
 Green marks an on-target velocity, amber marks a velocity to review and red marks a missed note. The last result also shows timing. The metronome follows the meter and speed scales the score’s tempo changes. Pause, zoom and resize keep your grades. Reset, changing the practice selection or layout, or closing practice clears the session. Scores with unresolved import warnings or unsupported pitch or timing data remain viewable.
 
-The 12 bundled exercises still open in their original VexFlow practice view. Choose **View score** to use OSMD or **Original practice** to switch back.
+## Score support
 
-- MusicXML parsing and normalization for interactive playback
-- A staff view with tempo controls and transport feedback
-- Web MIDI input support for hardware keyboards
-- A mock keyboard input mode for local testing without MIDI hardware
+| MusicXML content                                         | Display                                            | Interactive practice                                                                                         |
+| -------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Pitched parts, multiple staves, voices, chords and rests | Full score in either layout                        | Select the part or staff to grade. Tied notes need one attack.                                               |
+| Repeats and endings                                      | As written                                         | Follow repeats or choose written order if traversal is ambiguous.                                            |
+| Grace notes, cues and ornaments                          | As rendered by OSMD                                | Grace and cue notes are skipped. Only the base pitch of an ornament is graded.                               |
+| Dynamics and tempo                                       | Includes text and hairpins                         | Velocity targets follow dynamics and hairpins. Tempo changes require explicit events.                        |
+| Import warnings or ambiguous pitch or timing             | Read what OSMD could render and review the warning | Grading is disabled for unresolved imports or affected selections, including unpitched and microtonal notes. |
 
-For local setup and development commands, see [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+For the 12 original exercises, **Original practice** opens the previous scrolling view during the validation release. **View score** returns to OSMD with practice closed. The new session ends at the score’s actual duration and corrects the final dynamic targets in Capstone Etude and Cresc Gentle.
 
-See the [OSMD migration plan](./docs/osmd-migration.md) for the viewer rollout and planned practice architecture.
+See [Contributing](./CONTRIBUTING.md) for setup and rollback, and the [migration plan](./docs/osmd-migration.md#phase-4--manual-validation-and-cutover) for validation results.
