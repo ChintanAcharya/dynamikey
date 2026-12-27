@@ -26,4 +26,4 @@ Green marks an on-target velocity, amber marks a velocity to review and red mark
 
 Use **Close practice** to read without grading. To share a catalog lesson in reading mode, append `?view=score` to its URL. Existing `?view=practice` links open OSMD with practice controls visible.
 
-See [Contributing](./CONTRIBUTING.md) for setup, and the [migration plan](./docs/osmd-migration.md#phase-4--manual-validation-and-cutover) for validation results.
+See [Contributing](./CONTRIBUTING.md) for setup and [Known OSMD gaps](./AGENTS.md#known-osmd-gaps) for current limitations and outstanding checks.

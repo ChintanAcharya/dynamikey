@@ -40,7 +40,7 @@ npm run preview
 
 ## Score changes
 
-Use the [manual checklist](./docs/osmd-migration.md#phase-4--manual-validation-and-cutover). Run lint, typecheck and build on Node 24. Keep private scores outside the catalog for builds. Use **Open score** for local review.
+Use the [manual checklist](./AGENTS.md#adding-and-validating-scores). Run lint, typecheck and build on Node 24. Keep private scores outside the catalog for builds. Use **Open score** for local review.
 
 The viewer loads MusicXML once for OSMD. Practice reads the loaded sheet and original XML, then draws feedback over the score.
 
