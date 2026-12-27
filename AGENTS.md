@@ -20,16 +20,29 @@ Node.js 24 is required (version pinned in `.nvmrc`).
 
 The app is a single-page React 19 + TypeScript app built with Vite 8. Path aliases are configured so `@/` maps to `src/`.
 
-### Data flow: MusicXML → rendered notation
+### Score loading and rendering
 
-1. **Lesson catalog** (`src/features/musicxml/lessonCatalog.ts`) — uses `import.meta.glob` to discover `.musicxml`, `.xml` and `.mxl` files in `lessons/` at build time. `loadLessonFile` fetches a Blob on demand.
-2. **Score viewer** — `src/features/musicxml/scoreLoader.ts` prepares XML for OSMD, including MXL extraction and timewise conversion. The viewer renders independently of practice setup.
-3. **Practice timeline** (`src/features/practice/timeline.ts`) reads the loaded OSMD sheet and XML to resolve visits, pitch, timing and expression for the selected part or staff. Keep the score readable if grading is unavailable.
-4. **Overlay** (`src/features/practice/scoreOverlay.ts`) maps positions and grades to the OSMD SVG after each reflow.
+OpenSheetMusicDisplay (OSMD) 3.0.0 is the only renderer. Both entry points use `src/pages/lesson/components/ScoreViewer.tsx`. Keep notation independent of grading so an unsupported practice selection still leaves the score readable.
 
-### Transport
+1. `src/features/musicxml/lessonCatalog.ts` discovers assets with Vite's `import.meta.glob`. It reserves existing `.musicxml` IDs before resolving duplicate names and fetches a Blob on demand. `LocalScorePage.tsx` passes a browser File directly from the picker or drop area.
+2. `prepareScore` in `src/features/musicxml/scoreLoader.ts` detects ZIP data by content, reads the MXL manifest and extracts the first listed root with `fflate`. The input and extracted score each have a 32 MiB limit. The loader converts timewise to partwise XML, normalizes playback-only tempo directions and returns XML, expected counts and warnings.
+3. `ScoreViewer` lazy-loads OSMD and owns its SVG, viewport and lifecycle. It checks part and measure counts and collects OSMD errors. Wrapped layout respects explicit system and page breaks. Horizontal layout is configured before loading. Changing layout or retrying recreates the display. Cleanup aborts pending work and destroys the OSMD instance.
+4. `PracticeSetup.tsx` is lazy-loaded alongside the rendered score. It receives the loaded sheet and normalized XML. Import warnings or an unreliable selection disable grading. A practice error boundary keeps the viewer usable if setup fails.
 
-`TransportClock` (`src/features/transport/transportClock.ts`) is a plain class that advances beats from `performance.now()`. It supports count-in, play, pause, and end phases. `src/features/practice/usePracticeSession.ts` drives the clock and metronome with the score tempo and meter maps.
+### Practice timeline
+
+The files below live in `src/features/practice/`.
+
+- `timeline.ts` builds a `PracticeTimeline` from the sheet and XML. `selectTimeline` filters grading targets by part and staff while retaining the full notation and elapsed time. Group simultaneous pitches into attacks and link tied noteheads to one attack.
+- `visits.ts` uses OSMD's iterator to resolve repeats and endings with bounded traversal. Unverified navigation falls back to written order with a warning. `quarters.ts` keeps positions and durations in rational quarter notes, including pickups and silent measures.
+- `pitches.ts` handles transposition. Preserve written pitch for notation and use sounding MIDI pitch for grading. `maps.ts` resolves meter, explicit tempo events, dynamics and hairpins using velocity targets from `src/features/musicxml/dynamicTargets.ts`.
+- `model.ts` distinguishes a performed note's unique `id` from its written `sourceIds`. Repeated visits have separate grades even when they point to the same drawn notehead. A tie can span multiple written IDs.
+
+### Transport and visual feedback
+
+`usePracticeSession.ts` owns the clock, scorer, metronome and grades for one timeline. It advances via `requestAnimationFrame` and exposes snapshots through `useSyncExternalStore`. `src/features/transport/transportClock.ts` converts between elapsed milliseconds and quarter-note positions across count-in, tempo changes, speed adjustments and pauses. Use the same clock for input timestamps and playback.
+
+`PracticePlayer.tsx` attaches `scoreOverlay.ts` to the OSMD SVG. Each render invalidates graphical references. Rebuild the overlay on zoom or resize and keep session state outside it. Frame updates move the cursor, scroll the viewport and paint grades without re-engraving. Pause and reflow preserve grades. Reset, changing selection, order or layout, and closing practice clear them.
 
 ### Input
 
@@ -42,14 +55,14 @@ Two input sources share a single pub/sub bus (`src/features/input/lib/inputBus.t
 
 ### Feedback / scoring
 
-`usePracticeSession` connects the input bus to `src/features/scoring/scoringEngine.ts` for timing and velocity feedback per occurrence.
+`usePracticeSession` connects the input bus to `src/features/scoring/scoringEngine.ts` for timing and velocity feedback per occurrence. The scorer matches the nearest pending attack of the same pitch within 200 ms. Chord tones can arrive in any order. A single input grades simultaneous unisons independently against their velocity targets. The velocity tolerance is 12 MIDI units and the miss grace period is 30 ms.
 
 ### Pages & routing
 
 Routes are defined in `App.tsx` using React Router 7. Pages (`src/pages/`) are lazy-loaded:
 
-- `/lesson/:id` — `LessonPage` (OSMD with practice open, `?view=score` to collapse it)
-- `/score` — local MusicXML viewer
+- `/lesson/:id` — `LessonPage` (practice open by default and for `?view=practice`, closed for `?view=score`)
+- `/score` — local MusicXML viewer with practice initially closed
 - `/input` — `InputPage` (MIDI device management + mock keyboard)
 
 `AppLayout` provides the sidebar shell. The sidebar is built with shadcn/ui components.
@@ -58,6 +71,20 @@ Routes are defined in `App.tsx` using React Router 7. Pages (`src/pages/`) are l
 
 `src/components/ui/` contains shadcn/ui primitives. Feature-specific components live inside their feature directory (e.g. `src/features/app-shell/components/`).
 
-### Adding a lesson
+### Adding and validating scores
 
-Drop a `.musicxml`, `.xml` or `.mxl` file into `lessons/`. Vite's glob import picks it up automatically on the next dev server restart or build for viewing and supported practice. See [manual validation](docs/osmd-migration.md#phase-4--manual-validation-and-cutover) and [score changes](CONTRIBUTING.md#score-changes).
+Place catalog files in `lessons/` with a `.musicxml`, `.xml` or `.mxl` extension and restart Vite or rebuild. Keep private scores out of the build. Use **Open score** for local checks.
+
+Run lint, typecheck and build under Node 24. For score changes, follow the [contributor guidance](CONTRIBUTING.md#score-changes) and [support matrix](README.md#score-support).
+
+- The 12 original exercises contain 66 measures and 276 practice targets. Check counts, warnings and the first and last measures when changing import or timing.
+- Check malformed XML recovery, MXL, timewise conversion, multipart and grand staff scores, and fast navigation. Confirm one active viewer after switching.
+- Exercise mock and MIDI input, chords, ties, repeat visits, staff selection, tempo changes and reset. Verify that zoom and resize preserve position and grades in both layouts.
+- For rendering changes, measure initial render, reflow, scrolling frame times and memory on a long score. Record the browser, hardware and fixture so results are comparable.
+
+### Known OSMD gaps
+
+- **Multi-score MXL archives.** `scoreLoader.ts` silently loads the first manifest root and can enable grading even when the archive contains multiple scores. Detect multiple MusicXML candidates and explain the ambiguity before grading. Distinguish additional scores from alternate formats such as PDF.
+- **Missing note markers.** `scoreOverlay.ts` skips a note when OSMD supplies no graphical position. The scorer can still grade it. Provide a visible fallback, such as a chord marker with individual pitch results. Check shared noteheads, displaced chord tones and cross-staff notes after reflow.
+- **Physical MIDI and metronome synchronization.** Mock input and on-screen tempo changes were checked. Repeat chord, repeat, restart and resize checks with a physical MIDI keyboard. Listen for alignment between the click, count-in and playhead across meter, tempo and speed changes.
+- **Long orchestral scores.** The existing benchmark used 160 repetitions of one exercise measure. Validate a full orchestral score through its final measure in both layouts on the same browser and hardware. Compare render time, reflow, frame intervals and memory across repeated score changes. Check that the cursor and grades stay aligned.
