@@ -44,4 +44,4 @@ Use the [manual checklist](./AGENTS.md#adding-and-validating-scores). Run lint, 
 
 The viewer loads MusicXML once for OSMD. Practice reads the loaded sheet and original XML, then draws feedback over the score.
 
-Check both initial states of a catalog lesson. The default route and `?view=practice` open practice controls. With `?view=score` the same viewer opens with practice closed. Verify that switching practice on and off keeps the score visible.
+Verify the same horizontal viewer for local and catalog files. Try `cresc-etude-waves` in a narrow window. Check that the score moves continuously across barlines, stays still when paused and returns to the beginning on reset. Wheel and touch gestures should leave the score position unchanged.
