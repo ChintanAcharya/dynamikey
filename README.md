@@ -10,7 +10,11 @@ The viewer uses OpenSheetMusicDisplay 3.0.0 and supports wrapped and horizontal 
 
 ## Practising lessons
 
-The 12 original exercises still open in the VexFlow practice view. Select **View score** to see the complete notation, then **Practice** to return. In the score viewer, choose **Practice setup** to preview a part, staff and repeat order. The note count and starting pitches reflect your selection while all parts remain visible. Live MIDI grading is still limited to the original exercises.
+Open **Practice setup** in the score viewer. Select the part, staff and repeat order, then choose **Play**. After a one-measure count-in, follow the blue cursor and play the marked notes. Use a MIDI keyboard or the mock keyboard configured on the Input page. The mock keys cover C4 through C5.
+
+Green marks an on-target velocity, amber marks a velocity to review and red marks a missed note. The last result also shows timing. The metronome follows the meter and speed scales the score’s tempo changes. Pause, zoom and resize keep your grades. Reset, changing the practice selection or layout, or closing practice clears the session. Scores with unresolved import warnings or unsupported pitch or timing data remain viewable.
+
+The 12 bundled exercises still open in their original VexFlow practice view. Choose **View score** to use OSMD or **Original practice** to switch back.
 
 - MusicXML parsing and normalization for interactive playback
 - A staff view with tempo controls and transport feedback

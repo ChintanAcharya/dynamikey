@@ -104,6 +104,14 @@ One local in-app browser run repeated a bundled exercise measure 160 times with 
 
 **Exit checks** Use MIDI and the mock keyboard to try complete, partial, late and reordered chords, repeated pitches, ties and tempo changes. Confirm that an unselected part never generates misses. Manually verify scrolling, count-in, pause, restart and dynamic feedback with both input sources. Keep legacy practice available until parity is established.
 
+### Phase 3 implementation and manual checks
+
+[Practice setup](../src/pages/lesson/components/PracticeSetup.tsx) now starts a [practice session](../src/features/practice/usePracticeSession.ts) for a supported selection. The clock maps quarter positions to and from elapsed milliseconds across tempo and speed changes. The metronome uses dotted beats for compound meters. The input bus, velocity targets, timing labels and transport controls are shared with the original exercises.
+
+The [score overlay](../src/features/practice/scoreOverlay.ts) uses the OSMD SVG coordinate system. It rebuilds after zoom or reflow, interpolates between staff entries and follows each measure visit. A repeat replaces old visual grades in the revisited measure while retaining the overall totals. Switching layout, selection or order starts a new session. Closing practice leaves the score loaded.
+
+Manual checks covered mock input, a partially played chord, repeat grading, zoom while paused, speed adjustment, resume, reset and final totals. Direct clock and scoring checks covered out-of-order chords, unisons, repeated pitches and tempo changes. The piano score supplied for phase 2 was used for a simulated DOM check of independent markers. Hardware MIDI, audible click synchronization and sustained performance on long orchestral scores still need verification before cutover.
+
 ## Phase 4 — Manual validation and cutover
 
 **User outcome** Open and practise supported scores by default, with clear feedback when a file or feature is unsupported.
