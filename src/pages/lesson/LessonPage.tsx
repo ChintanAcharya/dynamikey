@@ -1,4 +1,4 @@
-import { Navigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 
 import {
   defaultLesson,
@@ -11,7 +11,6 @@ import { ScoreViewer } from './components/ScoreViewer';
 
 export function LessonPage() {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
   const selectedLesson = findLessonById(id);
 
   if (!selectedLesson) {
@@ -22,12 +21,5 @@ export function LessonPage() {
     return <Navigate to={getLessonPath(defaultLesson.id)} replace />;
   }
 
-  const initialPractice = searchParams.get('view') !== 'score';
-  return (
-    <ScoreViewer
-      key={`${selectedLesson.id}-${initialPractice}`}
-      source={selectedLesson}
-      initialPractice={initialPractice}
-    />
-  );
+  return <ScoreViewer key={selectedLesson.id} source={selectedLesson} />;
 }

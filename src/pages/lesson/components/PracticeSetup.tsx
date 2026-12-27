@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { PracticePlayer } from './PracticePlayer';
 import type { MusicSheet, OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { formatMidiNote } from '@/features/input/lib/noteUtils';
@@ -24,6 +24,7 @@ export type PracticeSource = {
 };
 
 type Props = {
+  children: ReactNode;
   source: PracticeSource;
   settings: PracticeSettings;
   onChange: (settings: PracticeSettings) => void;
@@ -70,6 +71,7 @@ const selectClass =
   'h-8 max-w-52 truncate rounded-md border bg-background px-2 text-sm';
 
 export default function PracticeSetup({
+  children,
   source,
   settings,
   onChange,
@@ -94,11 +96,11 @@ export default function PracticeSetup({
   return (
     <section
       className="shrink-0 space-y-2 rounded-lg border bg-muted/30 p-3 text-sm"
-      aria-label="Practice setup"
+      aria-label="Practice controls"
     >
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {selection && selection.parts.length > 1 && (
-          <label className="grid gap-1">
+          <label className="flex items-center gap-1.5">
             Part
             <select
               className={selectClass}
@@ -117,7 +119,7 @@ export default function PracticeSetup({
           </label>
         )}
         {part && part.staffCount > 1 && (
-          <label className="grid gap-1">
+          <label className="flex items-center gap-1.5">
             Staff
             <select
               className={selectClass}
@@ -138,7 +140,7 @@ export default function PracticeSetup({
             </select>
           </label>
         )}
-        <label className="grid gap-1">
+        <label className="flex items-center gap-1.5">
           Order
           <select
             className={selectClass}
@@ -154,9 +156,13 @@ export default function PracticeSetup({
             <option value="written">Written order</option>
           </select>
         </label>
-        <p role="status" className="pb-1.5 text-muted-foreground">
+        <p
+          role="status"
+          className="order-last w-full text-muted-foreground xl:order-none xl:w-auto [@media(max-height:500px)]:sr-only"
+        >
           {selection && summary(selection)}
         </p>
+        {children}
       </div>
       {blocked || !selection ? (
         <p className="text-xs text-muted-foreground">
@@ -172,7 +178,7 @@ export default function PracticeSetup({
       )}
       {result instanceof Error && <p role="alert">{result.message}</p>}
       {selection && selection.warnings.length > 0 && (
-        <ul className="max-h-24 list-disc overflow-auto pl-5">
+        <ul className="max-h-24 list-disc overflow-auto [scrollbar-width:none] pl-5">
           {selection.warnings.map((message) => (
             <li key={message}>{message}</li>
           ))}

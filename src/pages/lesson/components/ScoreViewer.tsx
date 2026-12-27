@@ -23,61 +23,27 @@ const PracticeSetup = lazy(() => import('./PracticeSetup'));
 
 type ScoreSource = LessonSource | File;
 
-const layouts = ['Wrapped', 'Horizontal'] as const;
-type Layout = (typeof layouts)[number];
-
-export function ScoreViewer({
-  source,
-  initialPractice = false,
-}: {
-  source: ScoreSource;
-  initialPractice?: boolean;
-}) {
-  const [layout, setLayout] = useState<Layout>('Wrapped');
+export function ScoreViewer({ source }: { source: ScoreSource }) {
   const [retry, setRetry] = useState(0);
-
-  const [settings, setSettings] = useState<PracticeSettings>({
-    order: 'performed',
-  });
-  const [showSetup, setShowSetup] = useState(initialPractice);
-
-  // OSMD requires the horizontal layout option before loading the document.
   return (
     <ScoreCanvas
-      key={`${layout}-${retry}`}
+      key={retry}
       source={source}
-      settings={settings}
-      onSettingsChange={setSettings}
-      showSetup={showSetup}
-      onToggleSetup={() => setShowSetup(!showSetup)}
-      layout={layout}
-      onLayoutChange={setLayout}
       onRetry={() => setRetry((value) => value + 1)}
     />
   );
 }
 
-type CanvasProps = {
-  source: ScoreSource;
-  settings: PracticeSettings;
-  onSettingsChange: (settings: PracticeSettings) => void;
-  showSetup: boolean;
-  onToggleSetup: () => void;
-  layout: Layout;
-  onLayoutChange: (layout: Layout) => void;
-  onRetry: () => void;
-};
-
 function ScoreCanvas({
   source,
-  layout,
-  onLayoutChange,
   onRetry,
-  settings,
-  onSettingsChange,
-  showSetup,
-  onToggleSetup,
-}: CanvasProps) {
+}: {
+  source: ScoreSource;
+  onRetry: () => void;
+}) {
+  const [settings, setSettings] = useState<PracticeSettings>({
+    order: 'performed',
+  });
   const viewport = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -106,9 +72,9 @@ function ScoreCanvas({
       instance = new OpenSheetMusicDisplay(container.current, {
         backend: 'svg',
         autoResize: true,
-        renderSingleHorizontalStaffline: layout === 'Horizontal',
-        newSystemFromXML: layout === 'Wrapped',
-        newSystemFromNewPageInXML: layout === 'Wrapped',
+        renderSingleHorizontalStaffline: true,
+        newSystemFromXML: false,
+        newSystemFromNewPageInXML: false,
         disableCursor: true,
         followCursor: false,
       });
@@ -169,18 +135,13 @@ function ScoreCanvas({
       display.current = null;
       instance?.destroy();
     };
-  }, [source, layout]);
+  }, [source]);
 
   function changeZoom(next: number) {
-    const scroller = viewport.current;
-    if (!display.current || !scroller) return;
+    if (!display.current) return;
     try {
-      const x = scroller.scrollLeft / scroller.scrollWidth;
-      const y = scroller.scrollTop / scroller.scrollHeight;
       display.current.Zoom = next / 100;
       display.current.render();
-      scroller.scrollLeft = x * scroller.scrollWidth;
-      scroller.scrollTop = y * scroller.scrollHeight;
       setZoom(next);
     } catch {
       display.current.AutoResizeEnabled = false;
@@ -191,63 +152,6 @@ function ScoreCanvas({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="flex gap-1 rounded-lg bg-muted p-1"
-          role="group"
-          aria-label="Score layout"
-        >
-          {layouts.map((label) => (
-            <Button
-              key={label}
-              size="sm"
-              variant={layout === label ? 'outline' : 'ghost'}
-              aria-pressed={layout === label}
-              onClick={() => onLayoutChange(label)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        <Button
-          size="sm"
-          variant={showSetup && ready ? 'secondary' : 'default'}
-          aria-expanded={showSetup && ready}
-          disabled={!ready}
-          onClick={onToggleSetup}
-        >
-          {showSetup && ready ? 'Close practice' : 'Practice setup'}
-        </Button>
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Zoom out"
-            disabled={!ready || zoom <= 50}
-            onClick={() => changeZoom(zoom - 10)}
-          >
-            <MinusIcon />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Reset zoom"
-            disabled={!ready}
-            onClick={() => changeZoom(100)}
-          >
-            {zoom}%
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Zoom in"
-            disabled={!ready || zoom >= 200}
-            onClick={() => changeZoom(zoom + 10)}
-          >
-            <PlusIcon />
-          </Button>
-        </div>
-      </div>
       {error ? (
         <div className="space-y-3 rounded-xl border p-5">
           <p role="alert" className="text-sm break-words">
@@ -266,7 +170,7 @@ function ScoreCanvas({
         </div>
       ) : (
         <>
-          {practice && showSetup && (
+          {practice && (
             <PracticeBoundary>
               <Suspense
                 fallback={<p role="status">Reading practice timeline…</p>}
@@ -274,14 +178,43 @@ function ScoreCanvas({
                 <PracticeSetup
                   source={practice}
                   settings={settings}
-                  onChange={onSettingsChange}
+                  onChange={setSettings}
                   hasImportWarnings={warnings.length > 0}
-                />
+                >
+                  <div className="ml-auto flex items-center gap-1">
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      aria-label="Zoom out"
+                      disabled={zoom <= 50}
+                      onClick={() => changeZoom(zoom - 10)}
+                    >
+                      <MinusIcon />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="Reset zoom"
+                      onClick={() => changeZoom(100)}
+                    >
+                      {zoom}%
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      aria-label="Zoom in"
+                      disabled={zoom >= 200}
+                      onClick={() => changeZoom(zoom + 10)}
+                    >
+                      <PlusIcon />
+                    </Button>
+                  </div>
+                </PracticeSetup>
               </Suspense>
             </PracticeBoundary>
           )}
           {warnings.length > 0 && (
-            <details className="max-h-32 shrink-0 overflow-auto rounded-lg border p-3 text-sm">
+            <details className="max-h-32 shrink-0 overflow-auto [scrollbar-width:none] rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer">
                 Review {warnings.length} import{' '}
                 {warnings.length === 1 ? 'warning' : 'warnings'}
