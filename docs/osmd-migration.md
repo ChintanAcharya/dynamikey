@@ -1,6 +1,6 @@
 # OpenSheetMusicDisplay migration plan
 
-**Validation status** OSMD 3.0.0 is the catalog default for local validation. The original exercises retain a rollback path. See [phase 4](#phase-4--manual-validation-and-cutover) for measurements and outstanding release checks and the [support matrix](../README.md#score-support) for grading limits.
+**Validation status** All lessons use OSMD 3.0.0. The migration phases below record the staged transition. The original renderer and rollback switch have since been removed. See [phase 4](#phase-4--manual-validation-and-cutover) for measurements and outstanding release checks and the [support matrix](../README.md#score-support) for grading limits.
 
 ## Feasibility review
 
@@ -33,7 +33,7 @@ The first milestone is opening a score even when Dynamikey cannot grade it. The 
 
 ## Architecture and rollout
 
-The original practice path through [LessonRenderer](../src/pages/lesson/components/LessonRenderer.tsx) waits for [the lesson parser](../src/features/musicxml/musicXmlParser.ts) before it can show anything. The parser selects the first part and drops rests. The [renderer](../src/features/vexflowStaff/lib/measurePrep.ts) then puts every pitch in one voice. Changing voice strictness alone would still misrepresent simultaneous events.
+The former lesson parser selected the first part and dropped rests. Its renderer put every pitch in one voice, misrepresenting simultaneous events.
 
 Use one loaded score for two consumers. OSMD draws the notation. A separate adapter extracts practice data from OSMD's source model and consults the original XML for missing semantics. Keep OSMD types inside the integration layer. Never rebuild notation from the practice timeline.
 
@@ -44,7 +44,7 @@ Use one loaded score for two consumers. OSMD draws the notation. A separate adap
 | Practice timeline | Describe selected parts, ordered attacks, sustained notes, dynamics, meter and tempo independently of the DOM. |
 | Practice session  | Synchronize the transport, metronome, input, scoring and feedback with the timeline.                           |
 
-Ship the viewer alongside legacy practice first. Keep the existing lesson URLs and input page. During migration, let users return to the old practice view for bundled lessons. Remove that route option only after phase 4 passes. A score that renders but lacks a trustworthy timeline stays readable with a specific explanation of the practice limitation.
+Lesson URLs and the input page remain unchanged. Both the default route and `?view=practice` open OSMD practice. Use `?view=score` to start with practice collapsed. A score that renders but lacks a trustworthy timeline stays readable with a specific explanation of the practice limitation.
 
 ## Phase 1 — Open and display complete scores
 
@@ -74,7 +74,7 @@ One local in-app browser run repeated a bundled exercise measure 160 times with 
 
 **User outcome** Select a part or staff to practise while keeping the full score visible.
 
-1. Introduce a practice model alongside [Lesson](../src/features/musicxml/lessonModel.ts). Assign stable IDs from score identity, part, measure ordinal, staff, voice, source event and chord position. Retain the source references across reflows. Give each repeat visit a separate occurrence ID so grades can differ on each pass.
+1. Introduce a [practice model](../src/features/practice/model.ts). Assign stable IDs from score identity, part, measure ordinal, staff, voice, source event and chord position. Retain the source references across reflows. Give each repeat visit a separate occurrence ID so grades can differ on each pass.
 2. Express score positions as rational quarter-note units. Accumulate actual measure spans across aligned parts, accounting for pickups, rests, simultaneous voices and meter changes. Preserve empty bars. Remove duration guessing and the synthetic final rest from this path. Represent any end-of-session grace period in the session.
 3. Group simultaneous attacks, retain each pitch and duration, and merge tie chains into one attack linked to all written noteheads. Preserve written and sounding pitch for transposing parts. Keep grace notes and ornaments visible and initially ungraded. Flag unsupported percussion or ambiguous pitch mappings.
 4. Build meter, tempo and dynamics maps. Normalize tempo beat units, retain explicit dynamics and interpolate hairpins using existing velocity targets. Use OSMD repeat and ending traversal with a visit limit and progress checks. If navigation is ambiguous, offer a clearly labelled written-order mode.
@@ -96,13 +96,13 @@ One local in-app browser run repeated a bundled exercise measure 160 times with 
 
 **User outcome** Practise in sync with the displayed score using MIDI or the mock keyboard, including chords and changing tempo.
 
-1. Move the reusable controls and hooks out of [VexFlowStaff](../src/features/vexflowStaff/VexFlowStaff.tsx). Keep the input bus and device management unchanged. Allow switching between viewing and practice without reloading the file.
+1. Move the reusable controls and hooks out of the original staff renderer. Keep the input bus and device management unchanged. Allow switching between viewing and practice without reloading the file.
 2. Extend [TransportClock](../src/features/transport/transportClock.ts) with score-position to elapsed-time conversion in both directions. Apply user speed changes proportionally to the tempo map. Preserve position on pause, resume and speed changes. Derive count-in and metronome accents from meter. Use the same clock for input timestamps and feedback.
 3. Index layout anchors by score position after each render. Interpolate within systems during rests and sustained notes, jump at repeat boundaries and follow system changes in wrapped mode. Rebuild coordinates on resize while preserving the current occurrence. Update the overlay and scroll position per frame without re-engraving.
 4. Extend the [scoring engine](../src/features/scoring/scoringEngine.ts) matcher to pair each input with one eligible pitch inside the millisecond window. Accept chord tones in any order. Expire missing tones independently. For simultaneous unisons on one keyboard, share one attack across matching written heads. Preserve timing and velocity grades.
 5. Show expected, hit, missed and velocity feedback on the correct noteheads. Clear grades on restart and keep them on pause or resize. Test feedback on both sides of a repeat.
 
-**Exit checks** Use MIDI and the mock keyboard to try complete, partial, late and reordered chords, repeated pitches, ties and tempo changes. Confirm that an unselected part never generates misses. Manually verify scrolling, count-in, pause, restart and dynamic feedback with both input sources. Keep legacy practice available until parity is established.
+**Exit checks** Use MIDI and the mock keyboard to try complete, partial, late and reordered chords, repeated pitches, ties and tempo changes. Confirm that an unselected part never generates misses. Manually verify scrolling, count-in, pause, restart and dynamic feedback with both input sources.
 
 ### Phase 3 implementation and manual checks
 
@@ -128,7 +128,7 @@ Use the checklist below during manual review. Automated tests are deferred until
 
 1. Record the scores, browser, expected behavior and observed results for each manual check. Keep private scores local.
 2. Run `npm run lint`, `npm run typecheck` and `npm run build` under Node 24. Set measured performance budgets before cutover. Block release on unexplained regressions, missing parts or misaligned grades.
-3. Make OSMD the default once the matrix passes. Retain the legacy switch for one validation release. If practice regresses, restore the old bundled lesson path while keeping the general viewer accessible.
+3. Verify that all lessons open in OSMD, including old practice links. Confirm that reading mode works independently of grading.
 4. Remove obsolete VexFlow drawing, layout, duration and hairpin code after validation. Remove direct dependencies only after checking remaining imports. Update README, AGENTS.md and contributor instructions with the new architecture, manual checklist and known limitations.
 
 **Done when** The manual checks pass, existing practice behavior is accounted for, and the support matrix distinguishes display, interactive practice and known limitations. Keep the specific Bach issue open until the original file passes.
@@ -137,15 +137,15 @@ Use the checklist below during manual review. Automated tests are deferred until
 
 Checked in the macOS in-app browser reporting Chrome 159 with Vite in development mode. Private scores and temporary variants were removed before the production build. Node 24.24.0 passed lint, typecheck and build. Vite warned about large OSMD and legacy chunks and the browser externalization of `stream` from `sax`.
 
-| Score or action                                                        | Expected                                                             | Observed                                                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 12 bundled exercises                                                   | Retain every measure and all phase 2 targets                         | 66 measures and 276 pitches, all gradable with no OSMD import errors. Capstone opened with 32 notes and practice expanded.                                                                                                                                                        |
-| Static Soft as partwise XML, MXL and timewise XML                      | Same timeline counts, distinct routes for duplicate names            | Each produced two measures and eight pitches. The original URL stayed intact.                                                                                                                                                                                                     |
-| Malformed XML and incomplete ZIP, then valid MXL                       | Actionable errors and recovery                                       | Both showed the cause, retry and file selection. The next score opened normally.                                                                                                                                                                                                  |
-| Long score → clef and key change variant → Capstone                    | Last selection wins                                                  | Capstone settled on eight measures. The two-measure variant rendered without import errors. The viewer initially ignored the explicit system break. After enabling XML breaks in wrapped mode, the second line showed the bass clef and two sharps. Horizontal stayed continuous. |
-| Bach, Air on the G String, Level 1                                     | Show both piano staves and exclude the unselected staff from grading | Six measures, 30 notes, both clefs visible. Staff 2 retained both staves and finished with exactly 12 misses without input at 200% speed.                                                                                                                                         |
-| Clair de lune MXL                                                      | No skipped directions in measures 26, 66, 68 or 71                   | No import warnings appeared. Practice showed 72 measures and 1,504 notes across two staves.                                                                                                                                                                                       |
-| Capstone with and without [rollback](../CONTRIBUTING.md#score-changes) | Preserve both original practice and OSMD                             | Original practice opened via link and as the rollback default. View score returned to OSMD with practice closed. Clair de lune still used OSMD during rollback.                                                                                                                   |
+| Score or action                                     | Expected                                                             | Observed                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12 bundled exercises                                | Retain every measure and all phase 2 targets                         | 66 measures and 276 pitches, all gradable with no OSMD import errors. Capstone opened with 32 notes and practice expanded.                                                                                                                                                        |
+| Static Soft as partwise XML, MXL and timewise XML   | Same timeline counts, distinct routes for duplicate names            | Each produced two measures and eight pitches. The original URL stayed intact.                                                                                                                                                                                                     |
+| Malformed XML and incomplete ZIP, then valid MXL    | Actionable errors and recovery                                       | Both showed the cause, retry and file selection. The next score opened normally.                                                                                                                                                                                                  |
+| Long score → clef and key change variant → Capstone | Last selection wins                                                  | Capstone settled on eight measures. The two-measure variant rendered without import errors. The viewer initially ignored the explicit system break. After enabling XML breaks in wrapped mode, the second line showed the bass clef and two sharps. Horizontal stayed continuous. |
+| Bach, Air on the G String, Level 1                  | Show both piano staves and exclude the unselected staff from grading | Six measures, 30 notes, both clefs visible. Staff 2 retained both staves and finished with exactly 12 misses without input at 200% speed.                                                                                                                                         |
+| Clair de lune MXL                                   | No skipped directions in measures 26, 66, 68 or 71                   | No import warnings appeared. Practice showed 72 measures and 1,504 notes across two staves.                                                                                                                                                                                       |
+| Capstone with and without rollback (historical)     | Preserve both original practice and OSMD                             | Original practice opened via link and as the rollback default. View score returned to OSMD with practice closed. Clair de lune still used OSMD during rollback.                                                                                                                   |
 
 The local Bach file was `air-on-the-g-string-level-1.musicxml`, a partwise score with a backup in every measure, SHA-256 `518bf0e12ab6df6d6d6d4a83ae224f0879687d7b1f98203c98fbdc0cee3cbd38`. It renders successfully. The original report did not identify the edition or hash, so the result applies to this arrangement.
 
@@ -162,7 +162,9 @@ For this fixture, investigate synchronous timings above roughly 1.5 times phase 
 
 **Release remains pending.** Repeat the comparison on matched hardware with a long orchestral score through the last measure. Verify the phase 3 chord, repeat, restart and resize checks with physical MIDI alongside mock input and listen for click alignment across tempo changes. Investigate unexplained slowdowns, missing parts or displaced grades before shipping.
 
-The unused multiline renderer and line splitting code are removed. Keep the scrolling renderer, parser, duration and hairpin helpers and their dependencies for one validation release. After sign-off, remove the fallback and check remaining imports before dropping packages.
+### Renderer retirement
+
+Removed the original scrolling renderer, custom lesson parser, fallback switch and their dedicated dependencies after the local phase 4 checks. The earlier rollback observations describe the previous build. OSMD now provides all engraving. The practice session uses one clock for elapsed-time grading and animation. Hardware and performance checks above remain open.
 
 ## OSMD references
 

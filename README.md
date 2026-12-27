@@ -24,6 +24,6 @@ Green marks an on-target velocity, amber marks a velocity to review and red mark
 | Dynamics and tempo                                       | Includes text and hairpins                         | Velocity targets follow dynamics and hairpins. Tempo changes require explicit events.                        |
 | Import warnings or ambiguous pitch or timing             | Read what OSMD could render and review the warning | Grading is disabled for unresolved imports or affected selections, including unpitched and microtonal notes. |
 
-For the 12 original exercises, **Original practice** opens the previous scrolling view during the validation release. **View score** returns to OSMD with practice closed. The new session ends at the score’s actual duration and corrects the final dynamic targets in Capstone Etude and Cresc Gentle.
+Use **Close practice** to read without grading. To share a catalog lesson in reading mode, append `?view=score` to its URL. Existing `?view=practice` links open OSMD with practice controls visible.
 
-See [Contributing](./CONTRIBUTING.md) for setup and rollback, and the [migration plan](./docs/osmd-migration.md#phase-4--manual-validation-and-cutover) for validation results.
+See [Contributing](./CONTRIBUTING.md) for setup, and the [migration plan](./docs/osmd-migration.md#phase-4--manual-validation-and-cutover) for validation results.

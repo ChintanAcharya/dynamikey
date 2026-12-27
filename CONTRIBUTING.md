@@ -42,6 +42,6 @@ npm run preview
 
 Use the [manual checklist](./docs/osmd-migration.md#phase-4--manual-validation-and-cutover). Run lint, typecheck and build on Node 24. Keep private scores outside the catalog for builds. Use **Open score** for local review.
 
-The viewer loads MusicXML once for OSMD. Practice reads the loaded sheet and original XML, then draws feedback over the score. Keep changes to the legacy parser and VexFlow renderer isolated to the original exercises.
+The viewer loads MusicXML once for OSMD. Practice reads the loaded sheet and original XML, then draws feedback over the score.
 
-To compare a bundled exercise, use `?view=practice` for the original renderer and `?view=score` for OSMD with practice closed. To restore original practice as the bundled default, set `VITE_LEGACY_PRACTICE=true` before starting Vite or building. Restart or rebuild after changing it. Other scores still use OSMD. Remove the setting to resume the OSMD default.
+Check both initial states of a catalog lesson. The default route and `?view=practice` open practice controls. With `?view=score` the same viewer opens with practice closed. Verify that switching practice on and off keeps the score visible.
