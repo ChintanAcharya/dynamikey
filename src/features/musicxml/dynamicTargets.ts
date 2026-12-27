@@ -1,10 +1,5 @@
-import type { DynamicLabel } from './lessonModel';
-
 // Midpoints of the keyboard velocity ranges used by the bundled exercises.
-export const DYNAMIC_TARGETS: Record<
-  Exclude<DynamicLabel, 'cresc' | 'dim'>,
-  number
-> = {
+export const DYNAMIC_TARGETS = {
   ppp: 15,
   pp: 25,
   p: 40,
